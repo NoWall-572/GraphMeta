@@ -1,0 +1,16 @@
+torch>=2.2.0
+torchvision>=0.17.0
+torchmetrics>=1.3.0
+torch-geometric>=2.5.0
+transformers>=4.40.0
+datasets>=2.19.0
+sentence-transformers>=2.6.0
+pydantic>=2.6.0
+pyyaml>=6.0.1
+tqdm>=4.66.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+
+# Optional AutoGen dual-agent runner:
+# pip install "autogen-agentchat>=0.4.0" "autogen-ext[openai]>=0.4.0" playwright
+# python -m playwright install chromium

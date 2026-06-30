@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+title: "GraphMeta: Oracle-Free Anomaly Detection in Multi-Agent Software Engineering via Metamorphic Interaction Graphs"
+message: "If you use GraphMeta, please cite the associated paper."
+type: software
+authors:
+  - name: "GraphMeta Authors"
+version: "0.1.0"
+date-released: "2026-06-30"
+license: MIT
+

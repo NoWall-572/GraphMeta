@@ -1,0 +1,99 @@
+project:
+  name: graphmeta
+  output_dir: data/output
+
+data:
+  swe_verified_path: data/swe_verified
+  swe_multimodal_path: data/swe_multimodal
+  traces_dir: data/traces
+  graphs_dir: data/graphs
+  max_tasks_per_platform: 20
+  max_verified_tasks: 150
+  max_multimodal_tasks: 30
+  cache_dir: data/cache/hf/datasets
+
+mr:
+  enabled:
+    - mr1_noise
+    - mr2_constraints
+    - mr3_observer
+    - mr4_role_alias
+    - mr5_paraphrase
+    - mr6_style_transfer
+    - mr7_viewport_reset
+    - mr8_initial_state_shift
+
+model:
+  text_encoder: "microsoft/unixcoder-base"
+  vision_encoder: "openai/clip-vit-base-patch32"
+  text_embedding_dim: 128
+  vision_embedding_dim: 128
+  encoder_mode: auto
+  encoder_cache_dir: data/cache/embeddings
+  encoder_local_files_only: true
+  encoder_fallback: true
+  hidden_dim: 256
+  gnn_layers: 3
+  dropout: 0.1
+  ssde_max_match_nodes: 96
+  ssde_max_temporal_nodes: 48
+  ssde_attention_heads: 4
+
+train:
+  batch_size: 4
+  num_epochs: 8
+  learning_rate: 1.0e-4
+  seed: 42
+
+runtime:
+  device: cuda
+
+metagpt:
+  cli_path: metagpt
+  workspace_dir: data/runtime/workspaces/metagpt
+  config_path: ""
+  extra_args: ["--n-round", "3", "--no-code-review"]
+  task_platforms: ["verified", "multimodal"]
+
+chatdev:
+  cli_path: chatdev
+  workspace_dir: data/runtime/workspaces/chatdev
+  config_path: ""
+  extra_args: []
+  mode: sdk
+  yaml_file: third_party/ChatDev/yaml_instance/ChatDev_v1.yaml
+  variables:
+    BASE_URL: "${GRAPHMETA_API_BASE_URL:}"
+    API_KEY: "${GRAPHMETA_API_KEY:}"
+    TEST_PHASE_MAX_ITERS: 1
+    TEST_MOD_MAX_ITERS: 1
+    COMMON_PROMPT: "ChatDev is a software company. You are collaborating with colleagues to complete a task."
+    CODE_COMPLETE_ALL_PHASE_MAX_ITERS: 1
+    CODE_REVIEW_PHASE_MAX_ITERS: 1
+  attachments: []
+  repo_path: third_party/ChatDev
+  task_platforms: ["verified"]
+  skip_tests: false
+
+autogen:
+  workspace_dir: data/runtime/workspaces/autogen
+  model: "${GRAPHMETA_MODEL:gpt-4o-mini}"
+  visual_model: "${GRAPHMETA_VISUAL_MODEL:gpt-4o-mini}"
+  base_url: "${GRAPHMETA_API_BASE_URL:}"
+  api_key: "${GRAPHMETA_API_KEY:}"
+  mode: dry_run
+  max_consecutive_auto_reply: 3
+  task_platforms: ["multimodal"]
+  viewport: 1024x768
+  shifted_viewport: 1920x1080
+  start_dir: ./src
+  extra_tabs: 2
+
+llm_judges:
+  default_provider: openai_compatible
+  providers:
+    openai_compatible:
+      base_url: "${GRAPHMETA_API_BASE_URL:}"
+      api_key: "${GRAPHMETA_API_KEY:}"
+      models:
+        - "${GRAPHMETA_MODEL:gpt-4o-mini}"

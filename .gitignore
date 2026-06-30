@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environments
+.venv/
+.conda/
+.conda_chatdev312/
+env/
+venv/
+
+# Local configuration and secrets
+.env
+.env.*
+*.local.yaml
+*.secret*
+secrets/
+
+# Runtime data and caches
+data/traces/
+data/graphs/
+data/output/
+data/runtime/
+data/runs/
+data/cache/
+data/external/
+logs/
+WareHouse/
+ChatDev/
+third_party/
+autogen_uv_cache/
+
+# Generated artifacts
+*.pt
+*.pth
+*.joblib
+*.log
+*.out
+*.err
+
+# Editor/system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
