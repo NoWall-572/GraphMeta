@@ -345,17 +345,6 @@ review, then remove the command output before committing. 🧯
 
 ---
 
-## 📜 Citation
-
-```bibtex
-@misc{graphmeta2026,
-  title        = {GraphMeta: Oracle-Free Anomaly Detection in Multi-Agent Software Engineering via Metamorphic Interaction Graphs},
-  author       = {GraphMeta Authors},
-  year         = {2026},
-  howpublished = {Software and dataset}
-}
-```
-
 ---
 
 ## 🌟 Star History
