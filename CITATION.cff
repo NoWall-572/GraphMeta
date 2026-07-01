@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "GraphMeta: Oracle-Free Anomaly Detection in Multi-Agent Software Engineering via Metamorphic Interaction Graphs"
+title: "Can We Catch Agent Teams Going off Track Without an Oracle?"
 message: "If you use GraphMeta, please cite the associated paper."
 type: software
 authors:
