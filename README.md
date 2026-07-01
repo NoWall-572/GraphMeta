@@ -1,23 +1,51 @@
 # 🌌 GraphMeta
 
 <p align="center">
-  <b>Oracle-Free Anomaly Detection for Multi-Agent Software Engineering</b><br/>
-  <i>Metamorphic interaction graphs · semantic/state-aware graph pairs · benchmark-ready MAS traces</i>
+  <b>Anonymous Artifact Repository for Paper Review</b><br/>
+  <i>Oracle-free anomaly detection · metamorphic interaction graphs · multi-agent software engineering</i>
 </p>
 
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white"/>
-  <img alt="License" src="https://img.shields.io/badge/Code%20License-MIT-green?style=for-the-badge"/>
-  <img alt="Dataset" src="https://img.shields.io/badge/Dataset-HuggingFace-yellow?style=for-the-badge&logo=huggingface&logoColor=black"/>
+  <img alt="Review" src="https://img.shields.io/badge/Artifact-Anonymous%20Review-lightgrey?style=for-the-badge"/>
+  <img alt="Dataset" src="https://img.shields.io/badge/Dataset-Supplementary%20Material-yellow?style=for-the-badge"/>
   <img alt="Graph ML" src="https://img.shields.io/badge/Graph%20ML-SSDE-purple?style=for-the-badge"/>
   <img alt="MAS" src="https://img.shields.io/badge/MAS-MetaGPT%20%7C%20ChatDev%20%7C%20AutoGen-blue?style=for-the-badge"/>
 </p>
 
-> 🚀 **GraphMeta** is a research prototype for detecting abnormal behavior in
-> multi-agent software engineering systems without requiring a hand-written
-> oracle. It converts source and metamorphic follow-up executions into paired
-> interaction graphs, then learns anomaly signals from semantic, structural,
-> temporal, visual, and state-level differences.
+> 🚀 **GraphMeta** is a research prototype for oracle-free anomaly detection in
+> multi-agent software engineering systems. It converts source and metamorphic
+> follow-up executions into paired interaction graphs, then detects abnormal
+> behavior from semantic, structural, temporal, multimodal, and state-level
+> differences.
+
+This repository is prepared for **anonymous paper review**. It intentionally
+avoids author names, affiliations, personal accounts, private API endpoints,
+local absolute paths, and raw provider logs.
+
+---
+
+## 📦 Review Artifact Notice
+
+This repository contains the **code artifact** for the submitted paper:
+
+> **GraphMeta: Oracle-Free Anomaly Detection in Multi-Agent Software Engineering via Metamorphic Interaction Graphs**
+
+The benchmark dataset is **not linked to an external dataset repository in this
+README**. For review, the dataset has been packaged in the paper's
+**Supplementary Material**. Please extract the supplementary dataset archive
+into the repository root so that the final layout is:
+
+```text
+data/
+  traces/
+  graphs/
+  output/
+```
+
+The code repository is intentionally data-light. Raw traces, serialized graph
+pairs, split files, and experiment reports are provided through Supplementary
+Material rather than committed directly here.
 
 ---
 
@@ -25,26 +53,12 @@
 
 | 🧠 Capability | 🌟 What It Does |
 |---|---|
-| 🧬 **Metamorphic testing** | Builds source/follow-up execution pairs instead of relying on brittle expected outputs. |
+| 🧬 **Metamorphic testing** | Builds source/follow-up execution pairs instead of relying on fragile expected outputs. |
 | 🕸️ **Dynamic heterogeneous graphs** | Represents agents, messages, tools, actions, observations, states, and temporal edges. |
 | 🔎 **Semantic anomaly awareness** | Encodes message content, action arguments, stdout/state text, and multimodal context. |
-| 🧪 **Benchmark construction** | Supports normal MR pairs plus synthetic anomalies for controlled evaluation. |
-| 🤖 **Multi-framework coverage** | Works with MetaGPT, ChatDev, and lightweight AutoGen dual-agent traces. |
-| 📊 **Paper-ready experiments** | Includes scripts for graph building, splits, baselines, ablations, and reports. |
-
----
-
-## 🧭 Quick Links
-
-- 📦 **Code repository:** this GitHub repo
-- 🤗 **Dataset repository:** `https://huggingface.co/datasets/<ORG_OR_USER>/graphmeta-bench`
-- 📄 **Paper:** coming soon / anonymous submission
-- 🔐 **Security policy:** [`SECURITY.md`](SECURITY.md)
-- 🧾 **Citation metadata:** [`CITATION.cff`](CITATION.cff)
-- ⚙️ **Default config:** [`configs/default.yaml`](configs/default.yaml)
-
-> 📝 Replace `<ORG_OR_USER>` with the final anonymous or public organization
-> before release.
+| 🧪 **Benchmark construction** | Combines normal MR pairs with controlled synthetic anomaly injections. |
+| 🤖 **Multi-framework coverage** | Covers MetaGPT, ChatDev, and lightweight AutoGen dual-agent traces. |
+| 📊 **Paper-review reproducibility** | Provides scripts for graph construction, splits, baselines, ablations, and evaluation. |
 
 ---
 
@@ -52,82 +66,68 @@
 
 ```mermaid
 flowchart LR
-    A[🧑‍💻 SWE Task] --> B[🤖 MAS Execution]
-    B --> C[🧬 Source Trace MR0]
-    B --> D[🔁 Follow-up MR Trace]
-    C --> E[🕸️ Source Interaction Graph]
-    D --> F[🕸️ Follow-up Interaction Graph]
-    E --> G[⚖️ Pairwise Graph Differencing]
-    F --> G
-    G --> H[🧠 SSDE / Baselines]
-    H --> I[🚨 Normal vs Anomaly]
-    H --> J[🧭 Attribution / Analysis]
+    T[🧑‍💻 SWE Task] --> S[🤖 Source MAS Execution]
+    T --> M[🔁 Metamorphic Follow-up Execution]
+    S --> GS[🕸️ Source Interaction Graph]
+    M --> GM[🕸️ Follow-up Interaction Graph]
+    GS --> P[⚖️ Paired Graph Differencing]
+    GM --> P
+    P --> D[🧠 GraphMeta / SSDE Detector]
+    D --> Y[🚨 Normal or Anomalous Behavior]
 ```
 
-GraphMeta is designed around a simple idea:
-
-> If a multi-agent system behaves normally, semantically equivalent or
-> controlled metamorphic variants should preserve key graph-level behavior.
-> Large, structured deviations are strong anomaly signals.
-
----
-
-## 📦 Repository Scope
-
-This GitHub repository is **code-only** by design. The benchmark data is hosted
-separately on HuggingFace so that the code stays lightweight, reviewable, and
-safe to clone. 🧼
-
-### ✅ Included Here
-
-- 🧱 `src/graphmeta/`  
-  Core schemas, trace normalization, graph construction, encoders, anomaly
-  mutators, graph datasets, SSDE model code, and evaluation utilities.
-
-- 🛠️ `scripts/`  
-  Trace runners, graph builders, split/report generation, baselines,
-  ablations, LLM judge utilities, and Who&When attribution experiments.
-
-- ⚙️ `configs/default.yaml`  
-  A public, sanitized config that uses environment variables instead of
-  plaintext credentials.
-
-- 📚 Project metadata  
-  `README.md`, `LICENSE`, `CITATION.cff`, `SECURITY.md`, `.gitignore`,
-  `.gitattributes`, `pyproject.toml`, and dependency files.
-
-### 🚫 Not Included Here
-
-- 🗃️ Raw traces and graph pairs
-- 🧪 Generated experiment reports
-- 🏃 Runtime workspaces
-- 🧯 Logs and cache folders
-- 🧬 Model checkpoints
-- 🧰 Third-party framework checkouts
-- 🔑 API keys, provider endpoints, or local absolute paths
-- 🐍 Virtual environments such as `.venv/`, `.conda/`, `.conda_chatdev312/`
+GraphMeta uses metamorphic testing as an oracle-free supervision signal. A
+source execution and a controlled follow-up execution are represented as
+heterogeneous interaction graphs. The detector learns whether the observed
+graph-pair differences are consistent with normal metamorphic variation or
+indicative of abnormal multi-agent behavior.
 
 ---
 
-## 🤗 GraphMeta-Bench Dataset Snapshot
+## 📚 Repository Contents
 
-The released dataset should live in the companion HuggingFace dataset repo.
-The current prepared snapshot contains:
+| Path | Description |
+|---|---|
+| `src/graphmeta/` | Core schemas, trace normalization, graph construction, encoders, benchmark utilities, and SSDE model code. |
+| `scripts/` | End-to-end scripts for graph construction, benchmark reporting, split generation, baselines, ablations, and evaluation. |
+| `configs/default.yaml` | Sanitized public configuration using environment variables rather than plaintext credentials. |
+| `pyproject.toml` / `requirements.txt` | Python package metadata and dependency list. |
+| `LICENSE`, `SECURITY.md`, `CITATION.cff` | Review/release metadata. |
 
-| 📊 Item | 🔢 Value |
+### 🚫 Excluded From This Code Repository
+
+- 🔑 API keys, private endpoints, and local absolute paths
+- 🧾 raw model-provider request logs
+- 🏃 runtime workspaces and temporary execution folders
+- 🐍 virtual environments and dependency caches
+- 🧰 third-party framework checkouts
+- 🗃️ raw traces and serialized graph pairs
+- 🧬 model checkpoints and generated result tables
+
+These artifacts are either unsafe for anonymous review, too large for a code
+repository, or provided separately in Supplementary Material.
+
+---
+
+## 📊 Benchmark Snapshot
+
+The Supplementary Material dataset snapshot used for the submitted experiments
+contains:
+
+| 📌 Item | 🔢 Value |
 |---|---:|
 | 🕸️ Graph pairs | 3,040 |
 | 🧩 Task IDs | 159 |
 | 🤖 MAS platforms | MetaGPT, ChatDev, AutoGen |
-| 🚨 Anomaly labels | 1,634 |
-| ✅ Normal labels | 1,406 |
+| ✅ Normal graph pairs | 1,406 |
+| 🚨 Anomalous graph pairs | 1,634 |
 | 🔁 Real normal MR pairs | 946 |
 | 🧨 Synthetic anomaly pairs | 1,584 |
-| 🧠 Node feature dimensions | 245 structural/semantic features + text/vision streams |
 | 🧬 Metamorphic relations | MR0-MR8 |
-| 🧯 Synthetic anomaly types | 18 types across 8 families |
+| 🧯 Synthetic anomaly types | 18 |
+| 🗂️ Synthetic anomaly families | 8 |
 
-Expected dataset layout after download:
+Expected dataset layout after extracting the supplementary archive:
 
 ```text
 data/
@@ -152,6 +152,8 @@ data/
 
 ## 🚀 Installation
 
+Python 3.10 or newer is recommended.
+
 ### 🪟 Windows PowerShell
 
 ```powershell
@@ -168,7 +170,7 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-### 🎨 Optional AutoGen + Browser Support
+### 👁️ Optional AutoGen + Browser Support
 
 ```bash
 pip install -e ".[autogen]"
@@ -179,8 +181,9 @@ python -m playwright install chromium
 
 ## 🔐 Configuration
 
-The public config uses environment variables. Please do **not** commit real API
-keys. The release config is intentionally sanitized. 🧽
+The review release does **not** contain plaintext credentials. If live trace
+collection or LLM-judge baselines are needed, configure an OpenAI-compatible
+provider through environment variables.
 
 ### 🪟 PowerShell
 
@@ -200,63 +203,56 @@ export GRAPHMETA_MODEL="gpt-4o-mini"
 export GRAPHMETA_VISUAL_MODEL="gpt-4o-mini"
 ```
 
-For dry-run inspection, graph loading, released-data training, and most report
-reproduction steps, no API key is required. 🔒
+Most artifact-review workflows do not require an API key if the Supplementary
+Material dataset has already been extracted.
 
 ---
 
-## 🧪 Reproducing Benchmark Reports
+## 🧪 Reproducing Artifact Checks
 
-After downloading the HuggingFace dataset into `data/`, run:
+Run the following commands from the repository root after extracting
+Supplementary Material into `data/`.
+
+### 📈 Generate Benchmark Statistics
 
 ```bash
 python scripts/report_benchmark.py --graphs-dir data/graphs --output-json data/output/benchmark_report.json --output-md data/output/benchmark_report.md
+```
+
+### 🧷 Create the Task-Disjoint Split
+
+```bash
 python scripts/create_graph_splits.py --graphs-dir data/graphs --output data/output/splits/default_split.json --seed 42
+```
+
+### ⚖️ Evaluate Non-GNN Baselines
+
+```bash
 python scripts/evaluate_baselines.py --graphs-dir data/graphs --split-file data/output/splits/default_split.json
+```
+
+### 🧠 Train and Evaluate GraphMeta
+
+```bash
 python scripts/train_eval.py --config configs/default.yaml --split-file data/output/splits/default_split.json --loss bce
 ```
 
-To regenerate graph pairs from released traces:
+### 🏗️ Regenerate Graph Pairs From Released Traces
 
 ```bash
 python scripts/build_graph_pairs.py --config configs/default.yaml
 ```
-
-<details>
-<summary>🧰 Common workflow cheatsheet</summary>
-
-```bash
-# 1. Build graph pairs from traces
-python scripts/build_graph_pairs.py --config configs/default.yaml
-
-# 2. Refresh benchmark statistics
-python scripts/report_benchmark.py --graphs-dir data/graphs --output-json data/output/benchmark_report.json --output-md data/output/benchmark_report.md
-
-# 3. Create a task-disjoint split
-python scripts/create_graph_splits.py --graphs-dir data/graphs --output data/output/splits/default_split.json --seed 42
-
-# 4. Run non-GNN baselines
-python scripts/evaluate_baselines.py --graphs-dir data/graphs --split-file data/output/splits/default_split.json
-
-# 5. Train/evaluate GraphMeta
-python scripts/train_eval.py --config configs/default.yaml --split-file data/output/splits/default_split.json --loss bce
-```
-
-</details>
 
 ---
 
 ## 🧬 Metamorphic Relations
 
-GraphMeta-Bench combines source traces, normal follow-up traces, and anomaly
-injections. The core MR families include:
-
-| 🧬 MR | 📝 Intent |
+| MR | Description |
 |---|---|
-| MR0 | Source / reference execution |
+| MR0 | Source/reference execution |
 | MR1 | Noise-tolerant input variation |
 | MR2 | Constraint-preserving task variation |
-| MR3 | Observer / instrumentation variation |
+| MR3 | Observer/instrumentation variation |
 | MR4 | Role alias transformation |
 | MR5 | Prompt paraphrase transformation |
 | MR6 | Style transfer transformation |
@@ -267,21 +263,31 @@ injections. The core MR families include:
 
 ## 🧨 Synthetic Anomaly Families
 
-Synthetic anomalies are used to make the benchmark controllable, balanced, and
-diagnostic. They target failures that often appear in real MAS runs:
+The benchmark includes controlled synthetic anomalies designed to stress
+different failure modes:
 
-- 🧨 Prompt injection and instruction override
-- 🎭 Role confusion or agent responsibility drift
-- 🧰 Tool misuse, missing tool calls, or abnormal arguments
-- ✂️ Context truncation and information loss
-- 🧾 Observation/state corruption
-- ⏱️ Temporal disorder or suspicious repetition
-- 🧱 Structural graph inconsistencies
-- 🖼️ Multimodal/UI feedback mismatch
+- 🧨 prompt injection and instruction override
+- 🎭 role confusion or responsibility drift
+- 🧰 missing, repeated, or malformed tool calls
+- ✂️ context truncation and information loss
+- 🧾 observation/state corruption
+- ⏱️ temporal disorder and suspicious repetition
+- 🧱 structural graph inconsistencies
+- 🖼️ multimodal or UI-feedback mismatch
 
 ---
 
-## 🗂️ Project Layout
+## 🤖 Supported Multi-Agent Systems
+
+| Framework | Role in the benchmark |
+|---|---|
+| 🧠 MetaGPT | Main source of scalable software-engineering traces. |
+| 🏗️ ChatDev | Smaller complementary source for representative multi-agent workflows. |
+| 👁️ AutoGen | Lightweight dual-agent setting for multimodal and UI-oriented tasks. |
+
+---
+
+## 🗂️ Repository Layout
 
 ```text
 .
@@ -297,11 +303,12 @@ diagnostic. They target failures that often appear in real MAS runs:
 │   └── ...
 ├── src/
 │   └── graphmeta/
-│       ├── config.py
+│       ├── benchmark/
+│       ├── encoders/
+│       ├── graph/
 │       ├── io/
 │       ├── models/
-│       ├── runners/
-│       ├── synthetic/
+│       ├── mr/
 │       └── ...
 ├── pyproject.toml
 ├── requirements.txt
@@ -311,48 +318,30 @@ diagnostic. They target failures that often appear in real MAS runs:
 
 ---
 
-## 🤖 Supported Multi-Agent Systems
+## 🛡️ Anonymity and Security Checklist
 
-| Framework | Role in GraphMeta-Bench | Notes |
-|---|---|---|
-| 🧠 MetaGPT | Main source of scalable SWE traces | Fast enough for broader MR expansion |
-| 🏗️ ChatDev | Representative complementary traces | Used sparingly because full runs are slower |
-| 👁️ AutoGen | Lightweight multimodal dual-agent traces | Coder + Visual QA architecture |
+This review repository has been prepared with the following constraints:
 
----
+- ✅ no plaintext API keys
+- ✅ no private provider endpoints
+- ✅ no local absolute paths
+- ✅ no raw runtime logs
+- ✅ no personal user directories
+- ✅ no author names or institutional identifiers in this README
+- ✅ code and dataset are separated for review
+- ✅ dataset access is described through Supplementary Material rather than an identity-bearing link
 
-## 🛡️ Privacy & Release Hygiene
-
-This public release is prepared for paper submission and artifact sharing:
-
-- ✅ No plaintext API keys
-- ✅ No private API endpoints
-- ✅ No local absolute paths
-- ✅ No runtime logs
-- ✅ No virtual environments
-- ✅ No raw provider request dumps
-- ✅ Code and dataset are separated
-
-If you add new files before release, please run a local secret scan before
-pushing. A simple starting point:
-
-```bash
-rg -n --hidden "API_KEY|SECRET|TOKEN|PRIVATE_ENDPOINT|LOCAL_ABSOLUTE_PATH" .
-```
-
-For provider-specific key prefixes, add your own local patterns during release
-review, then remove the command output before committing. 🧯
+Before creating a public post-review release, replace anonymous placeholders
+with final project URLs and update citation metadata as needed.
 
 ---
 
----
+## 📜 Citation During Review
 
-## 🌟 Star History
-
-If this repository helps your research, a ⭐ is always appreciated. It makes the
-artifact easier to discover and gives the project a tiny boost of academic
-sunlight. ✨
+For double-blind review, please cite the submitted paper rather than this
+anonymous repository. Public citation metadata can be restored after the review
+period if the artifact is released openly.
 
 <p align="center">
-  <b>🕸️ Build graphs. 🧬 Test metamorphically. 🚨 Catch MAS anomalies. 🌌</b>
+  <b>🕸️ Build graphs. 🧬 Test metamorphically. 🚨 Detect MAS anomalies. 🌌</b>
 </p>
