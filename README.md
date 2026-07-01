@@ -29,7 +29,7 @@ local absolute paths, and raw provider logs.
 
 This repository contains the **code artifact** for the submitted paper:
 
-> **GraphMeta: Oracle-Free Anomaly Detection in Multi-Agent Software Engineering via Metamorphic Interaction Graphs**
+> **Can We Catch Agent Teams Going off Track Without an Oracle?**
 
 The benchmark dataset is **not linked to an external dataset repository in this
 README**. For review, the dataset has been packaged in the paper's
