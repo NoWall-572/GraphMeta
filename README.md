@@ -10,16 +10,31 @@
   <img alt="License" src="https://img.shields.io/badge/Code%20License-MIT-green?style=for-the-badge"/>
   <img alt="Dataset" src="https://img.shields.io/badge/Dataset-HuggingFace-yellow?style=for-the-badge&logo=huggingface&logoColor=black"/>
   <img alt="Graph ML" src="https://img.shields.io/badge/Graph%20ML-SSDE-purple?style=for-the-badge"/>
-  <img alt="MAS" src="https://img.shields.io/badge/MAS-MetaGPT%20%7C%20ChatDev%20%7C%20AutoGen-blue?style=for-the-badge"/>
+  <img alt="MAS" src="https://img.shields.io/badge/ISSTA-MetaGPT-blue?style=for-the-badge"/>
 </p>
 
 > 🚀 **GraphMeta** is a research prototype for detecting abnormal behavior in
 > multi-agent software engineering systems without requiring a hand-written
 > oracle. It converts source and metamorphic follow-up executions into paired
 > interaction graphs, then learns anomaly signals from semantic, structural,
-> temporal, visual, and state-level differences.
+> temporal, and state-level differences. The primary cohort uses fallback
+> state features in the visual channel because these runs have no screenshots.
 
----
+## ISSTA evaluation
+
+The primary snapshot contains **2,762 pairs from 151 MetaGPT issues**. The full test split has 383 pairs. SSDE reaches 0.9896 balanced accuracy and 0.9895 F1, matching the pooled text and tabular models at four decimal places. Of the 192 positive test labels, 189 are controlled injections. Two of the three observed timeouts were flagged, with no false alarms on 128 observed completions. All observed test failures come from Django #10097.
+
+[Results and provenance](RESULTS.md) covers selection, residual log overlap, data paths and interpretation. The historical 3,400-pair collection is reported separately. [Security policy](SECURITY.md) and [citation metadata](CITATION.cff) accompany the code.
+
+### Verify the paper numbers offline
+
+Download [data.zip from GraphMeta-Bench](https://huggingface.co/datasets/NoWall-572/graphmeta-bench/tree/main) using an account with dataset access. Extract it into an empty directory. Pass the directory that contains data/ to the script. Python 3.10 or later is sufficient. No API key, model weights, GPU, or installed package is needed for verification.
+
+~~~bash
+python scripts/verify_release.py ../graphmeta-bench
+~~~
+
+The verifier reads SHA-256 checksums, saved decisions and audit tables. It checks each pair and reconstructs the confusion counts without running inference. The primary data live under data/version_transfer/v25. Retain the supplied splits.
 
 ## ✨ What Makes GraphMeta Special?
 
@@ -29,22 +44,8 @@
 | 🕸️**Dynamic heterogeneous graphs** | Represents agents, messages, tools, actions, observations, states, and temporal edges.  |
 | 🔎**Semantic anomaly awareness**     | Encodes message content, action arguments, stdout/state text, and multimodal context.   |
 | 🧪**Benchmark construction**         | Supports normal MR pairs plus synthetic anomalies for controlled evaluation.            |
-| 🤖**Multi-framework coverage**       | Works with MetaGPT, ChatDev, and lightweight AutoGen dual-agent traces.                 |
+| 🤖**Multi-framework coverage**       | Provides three adapters. Only MetaGPT contributes to the primary results.                 |
 | 📊**Paper-ready experiments**        | Includes scripts for graph building, splits, baselines, ablations, and reports.         |
-
----
-
-## 🧭 Quick Links
-
-- 📦 **Code repository:** this GitHub repo
-- 🤗 **Dataset repository:**  [huggingface.co/datasets/NoWall-572/graphmeta-bench](https://huggingface.co/datasets/NoWall-572/graphmeta-bench)
-- 📄 **Paper:** coming soon / anonymous submission
-- 🔐 **Security policy:** [`SECURITY.md`](SECURITY.md)
-- 🧾 **Citation metadata:** [`CITATION.cff`](CITATION.cff)
-- ⚙️ **Default config:** [`configs/default.yaml`](configs/default.yaml)
-
-> 📝 Replace `<ORG_OR_USER>` with the final anonymous or public organization
-> before release.
 
 ---
 
@@ -74,8 +75,8 @@ GraphMeta is designed around a simple idea:
 
 ## 📦 Repository Scope
 
-This GitHub repository is **code-only** by design. The benchmark data is hosted
-separately on HuggingFace so that the code stays lightweight, reviewable, and
+This GitHub repository is **code-only** by design. The benchmark data is packaged
+separately for Hugging Face so that the code stays lightweight, reviewable, and
 safe to clone. 🧼
 
 ### ✅ Included Here
@@ -98,51 +99,23 @@ safe to clone. 🧼
 - 🧯 Logs and cache folders
 - 🧬 Model checkpoints
 - 🧰 Third-party framework checkouts
-- 🔑 API keys, provider endpoints, or local absolute paths
+- 🔑 API keys, private endpoints, or local absolute paths
 - 🐍 Virtual environments such as `.venv/`, `.conda/`, `.conda_chatdev312/`
 
 ---
 
-## 🤗 GraphMeta-Bench Dataset Snapshot
+## 🤗 GraphMeta-Bench dataset layout
 
-The released dataset should live in the companion HuggingFace dataset repo.
-The current prepared snapshot contains:
+| Directory within data/version_transfer | Contents |
+| --- | --- |
+| v25/graphs | Primary manifest and 2,762 graph pairs |
+| v25 | SSDE metrics, saved predictions, fixed split, eligibility and baseline tables |
+| audit | Per-trace checks, per-pair lineage, timing flags and tensor summary |
+| historical | Diagnostics from the original collection and flags for its old test pool |
+| external | Independent attribution reports |
+| v26 | Redacted receipts, a supplementary manifest and saved predictions for two tasks |
 
-| 📊 Item                    |                                               🔢 Value |
-| -------------------------- | -----------------------------------------------------: |
-| 🕸️ Graph pairs           |                                                  3,040 |
-| 🧩 Task IDs                |                                                    159 |
-| 🤖 MAS platforms           |                              MetaGPT, ChatDev, AutoGen |
-| 🚨 Anomaly labels          |                                                  1,634 |
-| ✅ Normal labels           |                                                  1,406 |
-| 🔁 Real normal MR pairs    |                                                    946 |
-| 🧨 Synthetic anomaly pairs |                                                  1,584 |
-| 🧠 Node feature dimensions | 245 structural/semantic features + text/vision streams |
-| 🧬 Metamorphic relations   |                                                MR0-MR8 |
-| 🧯 Synthetic anomaly types |                             18 types across 8 families |
-
-Expected dataset layout after download:
-
-```text
-data/
-  traces/
-    metagpt/metagpt_traces.jsonl.gz
-    chatdev/chatdev_traces.jsonl.gz
-    autogen/autogen_traces.jsonl.gz
-    synthetic/anomaly_traces.jsonl.gz
-    synthetic/benign_traces.jsonl.gz
-  graphs/
-    graph_manifest.jsonl
-    by_repo/
-      <repo>/<platform>/<mr_task_id>.pt
-  output/
-    benchmark_report.json
-    benchmark_report.md
-    splits/default_split.json
-    experiments/
-```
-
----
+Only the primary manifest has corresponding tensors in the package.
 
 ## 🚀 Installation
 
@@ -199,50 +172,9 @@ reproduction steps, no API key is required. 🔒
 
 ---
 
-## 🧪 Reproducing Benchmark Reports
-
-After downloading the HuggingFace dataset into `data/`, run:
-
-```bash
-python scripts/report_benchmark.py --graphs-dir data/graphs --output-json data/output/benchmark_report.json --output-md data/output/benchmark_report.md
-python scripts/create_graph_splits.py --graphs-dir data/graphs --output data/output/splits/default_split.json --seed 42
-python scripts/evaluate_baselines.py --graphs-dir data/graphs --split-file data/output/splits/default_split.json
-python scripts/train_eval.py --config configs/default.yaml --split-file data/output/splits/default_split.json --loss bce
-```
-
-To regenerate graph pairs from released traces:
-
-```bash
-python scripts/build_graph_pairs.py --config configs/default.yaml
-```
-
-<details>
-<summary>🧰 Common workflow cheatsheet</summary>
-
-```bash
-# 1. Build graph pairs from traces
-python scripts/build_graph_pairs.py --config configs/default.yaml
-
-# 2. Refresh benchmark statistics
-python scripts/report_benchmark.py --graphs-dir data/graphs --output-json data/output/benchmark_report.json --output-md data/output/benchmark_report.md
-
-# 3. Create a task-disjoint split
-python scripts/create_graph_splits.py --graphs-dir data/graphs --output data/output/splits/default_split.json --seed 42
-
-# 4. Run non-GNN baselines
-python scripts/evaluate_baselines.py --graphs-dir data/graphs --split-file data/output/splits/default_split.json
-
-# 5. Train/evaluate GraphMeta
-python scripts/train_eval.py --config configs/default.yaml --split-file data/output/splits/default_split.json --loss bce
-```
-
-</details>
-
----
-
 ## 🧬 Metamorphic Relations
 
-GraphMeta-Bench combines source traces, normal follow-up traces, and anomaly
+GraphMeta-Bench combines source traces, observed follow-up traces, and anomaly
 injections. The core MR families include:
 
 | 🧬 MR | 📝 Intent                                   |
@@ -252,10 +184,10 @@ injections. The core MR families include:
 | MR2   | Constraint-preserving task variation        |
 | MR3   | Observer / instrumentation variation        |
 | MR4   | Role alias transformation                   |
-| MR5   | Prompt paraphrase transformation            |
+| MR5   | Restatement instruction            |
 | MR6   | Style transfer transformation               |
-| MR7   | Viewport reset for multimodal UI tasks      |
-| MR8   | Initial state shift for multimodal UI tasks |
+| MR7   | Viewport tag, repeated text prompt      |
+| MR8   | Initial-state tag, repeated text prompt |
 
 ---
 
@@ -294,8 +226,8 @@ diagnostic. They target failures that often appear in real MAS runs:
 │       ├── config.py
 │       ├── io/
 │       ├── models/
-│       ├── runners/
-│       ├── synthetic/
+│       ├── graph/
+│       ├── benchmark/
 │       └── ...
 ├── pyproject.toml
 ├── requirements.txt
@@ -305,15 +237,15 @@ diagnostic. They target failures that often appear in real MAS runs:
 
 ---
 
-## 🤖 Supported Multi-Agent Systems
+## 🤖 Framework coverage
 
-| Framework    | Role in GraphMeta-Bench                  | Notes                                       |
-| ------------ | ---------------------------------------- | ------------------------------------------- |
-| 🧠 MetaGPT   | Main source of scalable SWE traces       | Fast enough for broader MR expansion        |
-| 🏗️ ChatDev | Representative complementary traces      | Used sparingly because full runs are slower |
-| 👁️ AutoGen | Lightweight multimodal dual-agent traces | Coder + Visual QA architecture              |
+| Adapter | Evidence in the paper |
+| --- | --- |
+| MetaGPT | Primary issue-to-design traces and a separate six-run pilot |
+| ChatDev | Historical branch with mixed request evidence, excluded from primary evaluation |
+| AutoGen | Historical deterministic fixtures, excluded from primary evaluation |
 
----
+The code for live AutoGen runs explicitly forwards screenshot inputs. No live AutoGen vision results are claimed. The verification command never starts a collection script.
 
 ## 🛡️ Privacy & Release Hygiene
 

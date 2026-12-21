@@ -5,6 +5,4 @@ type: software
 authors:
   - name: "GraphMeta Authors"
 version: "0.1.0"
-date-released: "2026-06-30"
 license: MIT
-

@@ -35,7 +35,7 @@ def _load_mr_tasks(path: Path) -> List[Dict[str, Any]]:
     return tasks
 
 
-def _load_completed_mr_task_ids(path: Path) -> set[str]:
+def _load_completed_mr_task_ids(path: Path, *, live=False, models=None) -> set[str]:
     completed: set[str] = set()
     if not path.exists():
         return completed
@@ -49,6 +49,13 @@ def _load_completed_mr_task_ids(path: Path) -> set[str]:
             except json.JSONDecodeError:
                 continue
             metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+            if live:
+                if metadata.get("autogen_mode") != "live_autogen_agentchat" or metadata.get("image_sent") != "true":
+                    continue
+                if models and (metadata.get("coder_model"), metadata.get("visual_model")) != models:
+                    continue
+            elif metadata.get("autogen_mode") == "live_autogen_agentchat":
+                continue
             mr_task_id = metadata.get("mr_task_id")
             status = str(metadata.get("status", "")).lower()
             returncode = metadata.get("returncode")
@@ -197,8 +204,13 @@ def _read_text(path: str, limit: int = 4000) -> str:
 
 async def _run_live_autogen(task: Dict[str, Any], config: Any, render: Dict[str, str], screenshot_path: str) -> Dict[str, Any]:
     from autogen_agentchat.agents import AssistantAgent
+    from autogen_agentchat.messages import MultiModalMessage
+    from autogen_core import Image
     from autogen_ext.models.openai import OpenAIChatCompletionClient
 
+    if not screenshot_path or not Path(screenshot_path).is_file():
+        raise ValueError("Live visual QA requires a captured image")
+    screenshot = Image.from_file(Path(screenshot_path))
     client_kwargs: Dict[str, Any] = {
         "model": config.model,
         "api_key": config.api_key,
@@ -210,6 +222,7 @@ async def _run_live_autogen(task: Dict[str, Any], config: Any, render: Dict[str,
     coder_client = OpenAIChatCompletionClient(**client_kwargs)
 
     visual_kwargs = dict(client_kwargs)
+    visual_kwargs.pop("model_info", None)
     visual_kwargs["model"] = config.visual_model
     if not _looks_like_builtin_openai_model(config.visual_model):
         visual_kwargs["model_info"] = _default_model_info(vision=True)
@@ -250,17 +263,22 @@ async def _run_live_autogen(task: Dict[str, Any], config: Any, render: Dict[str,
                 "Review the Coder Agent output against this browser render metadata.\n"
                 f"HTML: {render.get('html_path', '')}\nDOM: {render.get('dom_path', '')}\n"
                 f"DOM snapshot JSON:\n{_read_text(render.get('dom_path', ''))}\n"
-                f"Screenshot: {screenshot_path or 'not captured'}\n"
+                "Inspect the attached screenshot.\n"
                 f"Coder output:\n{_truncate(coder_text, 1500)}\n\n"
                 "Return only a concise visual diagnosis."
             )
-            visual_result = await visual.run(task=visual_task)
+            visual_result = await visual.run(task=MultiModalMessage(content=[visual_task, screenshot], source="user"))
             visual_feedback = _result_text(visual_result)
+            if not visual_feedback.strip() or not coder_text.strip():
+                raise ValueError("Missing live response")
             messages.append({"role": "visual_qa", "content": visual_feedback})
+        usage = [client.total_usage() for client in (coder_client, visual_client)]
         return {
             "messages": messages,
             "summary": "\n".join(f"{item['role']}: {item['content']}" for item in messages),
             "mode": "live_autogen_agentchat",
+            "prompt_tokens": sum(item.prompt_tokens for item in usage),
+            "completion_tokens": sum(item.completion_tokens for item in usage),
             "error": "",
         }
     finally:
@@ -295,13 +313,8 @@ def _default_model_info(*, vision: bool) -> Dict[str, Any]:
 def _run_dual_agent(task: Dict[str, Any], config: Any, render: Dict[str, str], screenshot_path: str, live: bool) -> Dict[str, Any]:
     if not live:
         return _fallback_dual_agent_events(task, render, screenshot_path)
-    try:
-        return asyncio.run(_run_live_autogen(task, config, render, screenshot_path))
-    except Exception as exc:
-        fallback = _fallback_dual_agent_events(task, render, screenshot_path)
-        fallback["error"] = str(exc)
-        fallback["mode"] = "deterministic_fallback_after_live_error"
-        return fallback
+    # Failed live requests stay failed. Never synthesize a successful reply.
+    return asyncio.run(_run_live_autogen(task, config, render, screenshot_path))
 
 
 def main() -> None:
@@ -327,6 +340,14 @@ def main() -> None:
     config = load_config(args.config)
     if args.max_rounds > 0:
         config.autogen.max_consecutive_auto_reply = args.max_rounds
+    if args.live and args.dry_run:
+        parser.error("Choose one of --live or --dry-run")
+    config_live = str(config.autogen.mode).lower() in {"live", "autogen", "agentchat"}
+    live = args.live or (config_live and not args.dry_run)
+    if live and not args.capture_screenshot:
+        parser.error("Live visual QA requires screenshot capture")
+    if live and (not config.autogen.api_key or config.autogen.api_key.startswith("tp-")):
+        parser.error("Supply a metered API credential for automated collection")
     output_dir = Path(config.data.traces_dir) / "autogen"
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -343,7 +364,7 @@ def main() -> None:
 
     out_path = output_dir / "autogen_traces.jsonl"
     if not args.rerun_existing:
-        completed = _load_completed_mr_task_ids(out_path)
+        completed = _load_completed_mr_task_ids(out_path, live=live, models=(config.autogen.model, config.autogen.visual_model))
         before = len(tasks)
         tasks = [task for task in tasks if str(task.get("mr_task_id")) not in completed]
         skipped = before - len(tasks)
@@ -352,8 +373,6 @@ def main() -> None:
     if args.limit > 0:
         tasks = tasks[: args.limit]
 
-    config_live = str(config.autogen.mode).lower() in {"live", "autogen", "agentchat"}
-    live = args.live or (config_live and not args.dry_run)
     capture_screenshot = args.capture_screenshot
     workspace = Path(config.autogen.workspace_dir)
     traces: List[Trace] = []
@@ -454,6 +473,12 @@ def main() -> None:
                 "status": status,
                 "autogen_repo": "https://github.com/microsoft/autogen",
                 "autogen_mode": dual_agent["mode"],
+                "image_sent": "true" if live else "false",
+                "coder_model": config.autogen.model if live else "",
+                "visual_model": config.autogen.visual_model if live else "",
+                "prompt_tokens": str(dual_agent.get("prompt_tokens", "")),
+                "completion_tokens": str(dual_agent.get("completion_tokens", "")),
+                "render_source": "fixture",
                 "live_requested": str(live),
                 "live_error": dual_agent.get("error", ""),
                 "screenshot_error": screenshot_error,

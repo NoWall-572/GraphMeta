@@ -100,23 +100,25 @@ def _latest_metagpt_log(workdir: Path) -> str | None:
     return str(logs[0]) if logs else None
 
 
-def _read_log_lines(log_path: str | None, since: float | None = None) -> List[str]:
+def _read_log_lines(log_path: str | None, since: float | None = None, until: float | None = None) -> List[str]:
     if not log_path:
         return []
     path = Path(log_path)
     if not path.exists():
         return []
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if since is None:
+    if since is None and until is None:
         return lines
 
     selected: List[str] = []
     include_current_record = False
-    cutoff = since - 1.0
+    # Log timestamps have millisecond resolution. Never pull in a preceding run.
+    cutoff = int(since * 1000) / 1000 if since is not None else float("-inf")
+    end = until if until is not None else float("inf")
     for line in lines:
         line_ts = _log_line_timestamp(line)
         if line_ts is not None:
-            include_current_record = line_ts >= cutoff
+            include_current_record = cutoff <= line_ts <= end
         if include_current_record:
             selected.append(line)
     return selected
@@ -231,8 +233,9 @@ def _select_log_excerpt(lines: List[str], max_lines: int = 60) -> List[str]:
     return lines[:head_count] + ["... log excerpt truncated ..."] + lines[-tail_count:]
 
 
-def _collect_workspace_artifacts(log_lines: List[str], workspace_root: Path) -> List[Dict[str, Any]]:
+def _collect_workspace_artifacts(log_lines: List[str], workspace_root: Path, *, since: float | None = None) -> List[Dict[str, Any]]:
     artifacts: List[Dict[str, Any]] = []
+    root = workspace_root.resolve()
     save_pattern = re.compile(r"save to:\s*(.+)$")
     seen: set[str] = set()
 
@@ -241,12 +244,17 @@ def _collect_workspace_artifacts(log_lines: List[str], workspace_root: Path) -> 
         if not match:
             continue
         raw_path = match.group(1).strip().strip('"')
-        normalized = str(Path(raw_path))
+        candidate = Path(raw_path)
+        path = (candidate if candidate.is_absolute() else root / candidate).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            continue
+        if since is not None and path.stat().st_mtime < int(since * 1000) / 1000:
+            continue
+        normalized = str(path)
         if normalized in seen:
             continue
         seen.add(normalized)
 
-        path = Path(raw_path)
         preview = ""
         exists = path.exists()
         if exists and path.is_file():
@@ -260,7 +268,7 @@ def _collect_workspace_artifacts(log_lines: List[str], workspace_root: Path) -> 
             {
                 "path": str(path),
                 "exists": exists,
-                "is_relative_to_workspace": str(path).startswith(str(workspace_root)),
+                "is_relative_to_workspace": True,
                 "size": str(path.stat().st_size) if exists and path.is_file() else "0",
                 "preview": preview,
             }
@@ -446,10 +454,10 @@ def main() -> None:
                 timestamp=result["started"],
             )
         ]
-        log_lines = _read_log_lines(result.get("log_path"), since=result["started"])
+        log_lines = _read_log_lines(result.get("log_path"), since=result["started"], until=result["ended"])
         event_records = _build_event_records(log_lines)
         log_excerpt = _select_log_excerpt(log_lines)
-        log_artifacts = _collect_workspace_artifacts(log_lines, workdir)
+        log_artifacts = _collect_workspace_artifacts(log_lines, workdir, since=result["started"])
         event_text = json.dumps(event_records, ensure_ascii=True, indent=2) if event_records else ""
         artifact_text = json.dumps(log_artifacts, ensure_ascii=True, indent=2) if log_artifacts else ""
         states = [
