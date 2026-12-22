@@ -4,6 +4,48 @@
 
 The primary evaluation uses the screened MiMo V2.5 Pro MetaGPT cohort. A reference is the comparison anchor and may have been collected later. A model accounting marker supports use of the model path. Only the separate MiMo V2.6 Pro pilot has per-request gateway receipts.
 
+## Reference controls and replay
+
+The primary checkpoint and the extension answer separate questions. The former reproduces Table 4. The constrained score and supervised ranker use a separate checkpoint. Use Python 3.11 with the dataset extracted beside the repository as `../graphmeta-bench/data/`. All commands below run without generation providers.
+
+~~~sh
+python -m pip install -r requirements-replay.txt
+python experiments/evidence_checks/verify.py
+python experiments/consistency/verify.py
+python experiments/consistency/reference_controls.py
+python experiments/consistency/predict.py --index 0
+~~~
+
+### What does a reference add?
+
+| Analyzer on 383 pairs | Follow-up only BA | Paired BA | Follow-up only FP / FN | Paired FP / FN |
+|---|---:|---:|---:|---:|
+| Pooled text | 0.8591 | 0.9896 | 19 / 35 | 1 / 3 |
+| Tabular | 0.8670 | 0.9896 | 16 / 35 | 1 / 3 |
+| SSDE refit | 0.9557 | 0.9870 | 1 / 16 | 1 / 4 |
+
+Table 7D uses the same 107/23/21 task split and separate validation cutoffs. Both input slots contain the follow-up for the single-run encoder. The base paired refit reproduces all 803 validation and test decisions of Table 7A. Its threshold is 0.1825613. The frozen Table 4 encoder uses 0.1210404. Holding out the 43 test pairs flagged for shared log messages leaves 340 pairs with frozen BA 0.9912. The training data are unchanged in this sensitivity check.
+
+| Executed workflows | Nonzero exit | Missing design file | Model |
+|---|---|---|---|
+| 131 primary observations, three timeouts | 3/3 | 3/3 | Frozen SSDE catches 2/3 |
+| 24 new runs with eight incomplete deliveries | 0/8 | 8/8 | Constrained SSDE catches 8/8 |
+
+These rules and model rows have zero false alarms on the respective 128 and 16 completions. Across all 950 retained observations a nonzero exit reproduces every runtime label by construction. Missing files identify 15 of 16 failures. Neither rule assigns a label to a synthetic edit. A missing design in an isolated local workspace is a separate endpoint from an archived runtime failure. The delivery contract requires two nonempty files, a nonempty parseable JSON design and zero exit. It does not certify correct contents.
+
+### Which events can be reversed?
+
+The unmodified detector alarms on 20/21 distinct reference self-pairs. A learned bound on the frozen logit removes all 21 reference and 383 follow-up self-alarms. A train-only slope adjustment was developed after examining two additional misses in the first constrained fit. The exploratory final fit leaves all 383 primary decisions unchanged. A supervised ranker and raw novelty both recover 60/60 single-edit positions. Original attention recovers 26/60. Detection followed by joint rollback restores 168/189 controlled graphs, with exact equality of recorded tensors. The 19 cases with missing source events trigger abstention. Independent attribution labels in Table 10 are separate. The supervised Who&When head matches both agent and step on 5/58 hand-crafted and 41/126 algorithm-generated logs.
+
+### Does a selected retry restore delivery?
+
+The 24 additional three-round MetaGPT runs span four issues, three conditions and two local model families. Qwen3 4B delivers 12/12 and Granite 3.3 2B delivers 4/12. All 24 exit with status zero. The complete-run detector uses a shared MiMo V2.5 reference for each issue. On these new runs the matched base encoder refits identify 3/8 failures with the follow-up alone and 8/8 with the reference. The response ranker uses a successful same-issue Qwen original run. It selects a response in the final retry group 7/8 times and the first request of that group 2/8 times. Replaying recorded responses restores 0/8, plain retry restores 1/8 and requiring the expected format at the ranked response restores 6/8. Two additional interventions in the diagnostic branch restore two subsequent design failures. Format and retry policies differ in later calls. The endpoint does not identify a unique causal turn. Failure recall in other families remains open.
+
+On a separate browser replay the pre-review local policy restores 11/12 previously unresolved displays under the original pixel tolerance and 8/12 exactly. Always resetting restores 12/12 and 9/12 exactly. The policy requests two unnecessary resets on 30 intact follow-ups, versus 30 for always resetting.
+
+The numerical evidence is in `data/consistency/` and `data/evidence_checks/` of the dataset. See `experiments/consistency/README.md` in the code repository for single-pair inference, refitting, outcome definitions and the scope of private collection scripts.
+
+
 ## What the labels measure
 
 The 151 issue IDs split into 107 training, 23 validation and 21 test tasks. All observed executions use a three-round MetaGPT design workflow. A zero exit must have nonempty JSON and Markdown design files. The 16 recorded failures comprise 14 timeouts and two other nonzero exits. A timeout stays positive even if some files exist. No label certifies a correct patch. A recovery can still have a negative final label. MR0 defines references only.
@@ -51,7 +93,7 @@ The control removes benign edits from training, validation and test. Each of the
 
 ## Diagnostics on the screened split
 
-Table 7A, Tables 8–9 and Figure 5 use the same 21 test issues as Table 4. The 383-pair primary detector remains frozen at threshold 0.1210404150. The full refit alongside the four ablations reaches BA 0.9870 with one additional miss at threshold 0.1825612858. The ablation comparison uses the refit as its reference. Removing the raw summary increases misses from 4 to 16 with benign edits and from 1 to 14 without them. Without cross-graph matching, BA reaches 0.9922 on the 383 pairs and 0.9883 on the 320-pair control. Removing DTW leaves BA unchanged in both settings. The refits do not establish that every module is necessary.
+Tables 7A and 7D, Tables 8–9 and Figure 5 use the same 21 test issues as Table 4. The 383-pair primary detector remains frozen at threshold 0.1210404150. The full refit alongside the four ablations reaches BA 0.9870 with one additional miss at threshold 0.1825612858. The ablation comparison uses the refit as its reference. Removing the raw summary increases misses from 4 to 16 with benign edits and from 1 to 14 without them. Without cross-graph matching, BA reaches 0.9922 on the 383 pairs and 0.9883 on the 320-pair control. Removing DTW leaves BA unchanged in both settings. The refits do not establish that every module is necessary.
 
 The frozen model ranks a compatible event type first for 136 of 189 injections. This test cannot identify a unique causal event. When a family is held out, pooled text and tabular each catch 163 of 189 injections in total, including one of 13 social anomalies. The 500 issue-level bootstrap draws give a BA interval of [0.9795, 0.9974]. The older 40-pair judge comparison has only nine pairs in the screened test set and is retained solely as a historical record. Table 10 now reports independent attribution.
 

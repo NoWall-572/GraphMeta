@@ -17,6 +17,19 @@ GraphMeta compares a completed reference run and a follow-up run for the same is
 
 Download [data.zip](https://huggingface.co/datasets/NoWall-572/graphmeta-bench/resolve/main/data.zip) from [GraphMeta-Bench](https://huggingface.co/datasets/NoWall-572/graphmeta-bench) and extract it into an empty sibling directory named graphmeta-bench. The archive includes the [frozen SSDE checkpoint](https://huggingface.co/datasets/NoWall-572/graphmeta-bench/resolve/main/data/version_transfer/v25/ssde.pt).
 
+## Reference controls and intervention replay
+
+The paired encoder refit misses 4 cases versus 16 with the follow-up alone on the same 383 pairs (Table 7D). The frozen checkpoint reproduces Table 4. The separate consistency head removes self-alarms on 404 identical pairs. In a four-issue study all 24 workflows exit normally. Checking for missing files finds all eight incomplete deliveries. A format constraint at the ranked turn restores six, compared with one for a plain retry. These eight failures all come from Granite. We keep delivery separate from the original runtime labels.
+
+See [matched controls and replay](RESULTS.md#reference-controls-and-replay) for the denominators and commands. With Python 3.11, run these commands in the code repository after extracting the dataset into the sibling directory graphmeta-bench.
+
+~~~sh
+python -m pip install -r requirements-replay.txt
+python experiments/evidence_checks/verify.py
+python experiments/consistency/verify.py
+python experiments/consistency/reference_controls.py
+~~~
+
 ## How to read the results
 
 * **Detection.** The 151 MetaGPT issues yield 1,959 training, 420 validation and 383 test pairs. Of 2,762 pairs, 950 compare observed runs, 1,359 contain injected anomalies and 453 contain benign edits. SSDE ties pooled text and tabular on test BA and F1. It flags 187 of 189 injections and two of three observed timeouts, all on Django #10097. It flags one benign edit and none of 128 recorded completions. A completion describes workflow status. The log audit flags potential overlap affecting 43 test pairs.
@@ -176,3 +189,6 @@ injections. The core MR families include:
 ---
 
 [Security policy](SECURITY.md) · [Citation metadata](CITATION.cff)
+
+
+[Reference controls and replay](experiments/consistency/README.md) · [Evidence checks](experiments/evidence_checks/README.md)

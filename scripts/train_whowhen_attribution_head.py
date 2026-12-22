@@ -323,7 +323,7 @@ def _build_training_matrix(examples: Sequence[Example]) -> Tuple[np.ndarray, np.
             continue
         matrices.append(features)
         y_step.extend(1 if step == example.gold_step else 0 for step in steps)
-        y_agent.extend(1 if example.gold_agent and example.gold_agent in agent else 0 for agent in agents)
+        y_agent.extend(int(agent_match(example.gold_agent, agent)) for agent in agents)
     if not matrices:
         return np.zeros((0, 1), dtype=np.float32), np.asarray([], dtype=int), np.asarray([], dtype=int)
     return np.vstack(matrices), np.asarray(y_step, dtype=int), np.asarray(y_agent, dtype=int)
