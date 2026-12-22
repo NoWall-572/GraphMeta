@@ -472,6 +472,8 @@ def _fit_supervised_scores(
     val_idx: Sequence[int],
     test_idx: Sequence[int],
     builder,
+    *,
+    score_log: list | None = None,
 ) -> Dict[str, Any]:
     train_labels = _labels(records, train_idx)
     val_labels = _labels(records, val_idx)
@@ -494,6 +496,19 @@ def _fit_supervised_scores(
         val_scores = model.decision_function(val_x).astype(float).tolist()
         test_scores = model.decision_function(test_x).astype(float).tolist()
     threshold = _select_threshold(val_scores, val_labels)
+    if score_log is not None:
+        for split, indices, scores in (
+            ("train", train_idx, train_scores),
+            ("val", val_idx, val_scores),
+            ("test", test_idx, test_scores),
+        ):
+            for idx, score in zip(indices, scores, strict=True):
+                record = records[idx]
+                score_log.append({
+                    "split": split, "path": record.path, "task_id": record.task_id,
+                    "mr_type": record.mr_type, "label": int(record.label),
+                    "score": score, "threshold": threshold, "prediction": int(score >= threshold),
+                })
     return {
         "threshold": threshold,
         "feature_dim": int(train_x.shape[1]) if len(train_x.shape) == 2 else 0,
@@ -571,7 +586,9 @@ def main() -> None:
     parser.add_argument("--split-file", type=str, default="data/output/splits/default_split.json")
     parser.add_argument("--output-json", type=str, default="data/output/experiments/literature_baseline_report.json")
     parser.add_argument("--output-md", type=str, default="data/output/experiments/literature_baseline_report.md")
+    parser.add_argument("--output-predictions-jsonl", help="Optional per-pair decision scores for each scenario and method.")
     args = parser.parse_args()
+    predictions = []
 
     all_records = load_graph_pairs(args.graphs_dir)
     if not all_records:
@@ -584,6 +601,7 @@ def main() -> None:
     ]:
         train_idx, val_idx, test_idx = _split_indices_from_file(records, args.split_file)
         logsd_model = _normal_frequency_model(records, train_idx)
+        logs = {name: [] if args.output_predictions_jsonl else None for name in LITERATURE_BASELINES}
         methods = {
             "logsd_fm_sequence": _fit_supervised_scores(
                 records,
@@ -591,6 +609,7 @@ def main() -> None:
                 val_idx,
                 test_idx,
                 lambda record, model=logsd_model: _logsd_features(record, model),
+                score_log=logs["logsd_fm_sequence"],
             ),
             "motifcar_graph": _fit_supervised_scores(
                 records,
@@ -598,8 +617,12 @@ def main() -> None:
                 val_idx,
                 test_idx,
                 _motifcar_features,
+                score_log=logs["motifcar_graph"],
             ),
         }
+        for method, rows in logs.items():
+            for row in rows or []:
+                predictions.append({"scenario": scenario_name, "method": method, **row})
         scenarios.append(
             {
                 "scenario": scenario_name,
@@ -618,6 +641,12 @@ def main() -> None:
         "method_notes": LITERATURE_BASELINES,
         "scenarios": scenarios,
     }
+    if args.output_predictions_jsonl:
+        output = Path(args.output_predictions_jsonl)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("w", encoding="utf-8", newline="\n") as fp:
+            for row in predictions:
+                fp.write(json.dumps(row, allow_nan=False) + "\n")
     output_json = Path(args.output_json)
     output_json.parent.mkdir(parents=True, exist_ok=True)
     output_json.write_text(json.dumps(report, ensure_ascii=True, indent=2), encoding="utf-8")

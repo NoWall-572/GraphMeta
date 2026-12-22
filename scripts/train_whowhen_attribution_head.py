@@ -13,6 +13,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Sequence, Tuple
 
+if __package__:
+    from .whowhen_metrics import agent_match, step_match
+else:
+    from whowhen_metrics import agent_match, step_match
+
 import joblib
 import numpy as np
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier, RandomForestClassifier
@@ -370,10 +375,11 @@ def _predict_example(example: Example, step_model, agent_model) -> Dict[str, Any
     if features.shape[0] == 0:
         return {
             "file": example.path.name,
+            "dataset": example.dataset,
             "gold_agent": example.gold_agent,
             "gold_step": str(example.gold_step),
             "pred_agent": "Unknown",
-            "pred_step": "0",
+            "pred_step": "",
             "step_prob": 0.0,
             "agent_prob": 0.0,
         }
@@ -398,16 +404,10 @@ def _predict_example(example: Example, step_model, agent_model) -> Dict[str, Any
     }
 
 
-def _official_match(gold: str, pred: str) -> bool:
-    match = re.search(r"([\w_]+)", str(pred), re.IGNORECASE)
-    official_pred = match.group(1) if match else str(pred)
-    return bool(gold and official_pred and str(gold).strip().lower() in official_pred.strip().lower())
-
-
 def _metrics(predictions: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     total = len(predictions)
-    agent_correct = sum(1 for item in predictions if _official_match(item["gold_agent"], item["pred_agent"]))
-    step_correct = sum(1 for item in predictions if str(item["gold_step"]) in str(item["pred_step"]))
+    agent_correct = sum(1 for item in predictions if agent_match(item["gold_agent"], item["pred_agent"]))
+    step_correct = sum(1 for item in predictions if step_match(item["gold_step"], item["pred_step"]))
     return {
         "total": total,
         "agent_correct": agent_correct,
@@ -493,6 +493,7 @@ def _write_markdown(report: Dict[str, Any], output_path: Path) -> None:
             lines.append(f"- {key}: {value}")
     lines.append(f"- path: `{report['final_model']['path']}`")
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    lines.insert(1, "\nExact agent identifiers and numeric step indices (exact-v1).")
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -535,6 +536,10 @@ def main() -> None:
         dataset_predictions = by_dataset[dataset]
         dataset_examples = examples_by_dataset[dataset]
         result = _metrics(dataset_predictions)
+        result["predictions"] = [
+            {key: row[key] for key in ("file", "gold_agent", "gold_step", "pred_agent", "pred_step", "fold")}
+            for row in dataset_predictions
+        ]
         result["majority_agent"] = _majority_baseline(dataset_examples, "agent")
         result["majority_step"] = _majority_baseline(dataset_examples, "step")
         report["datasets"][dataset] = result
@@ -564,6 +569,7 @@ def main() -> None:
         "positive_agent_labels": final_model["positive_agent_labels"],
     }
 
+    report["matching"] = "exact-v1"
     output_json = Path(args.output_json)
     output_json.parent.mkdir(parents=True, exist_ok=True)
     output_json.write_text(json.dumps(report, ensure_ascii=True, indent=2), encoding="utf-8")

@@ -82,6 +82,7 @@ def build_graph(trace: Trace, node_encoder: MultimodalNodeEncoder | None = None)
             text_x=text_x,
             vision_x=vision_x,
             text_mask=torch.zeros((1,), dtype=torch.float),
+            pixel_schema=torch.tensor([not encoder.config.legacy_state_hash]),
             visual_mask=torch.zeros((1,), dtype=torch.float),
             feature_schema_id=torch.tensor([FEATURE_SCHEMA_ID], dtype=torch.long),
             text_embedding_dim=torch.tensor([encoder.text_dim], dtype=torch.long),
@@ -122,7 +123,7 @@ def build_graph(trace: Trace, node_encoder: MultimodalNodeEncoder | None = None)
                 time_range=ts_range,
                 index=idx,
                 event_count=len(events),
-                payload=payload,
+                payload=payload if encoder.config.legacy_state_hash else encoder.text_payload(payload),
             )
         )
         node_types.append(type_id)
@@ -185,6 +186,7 @@ def build_graph(trace: Trace, node_encoder: MultimodalNodeEncoder | None = None)
         text_x=text_x,
         vision_x=vision_x,
         text_mask=torch.tensor(text_masks, dtype=torch.float),
+        pixel_schema=torch.tensor([not encoder.config.legacy_state_hash]),
         visual_mask=torch.tensor(visual_masks, dtype=torch.float),
         feature_schema_id=torch.tensor([FEATURE_SCHEMA_ID], dtype=torch.long),
         text_embedding_dim=torch.tensor([encoder.text_dim], dtype=torch.long),

@@ -6,3 +6,4 @@
 *.jsonl filter=lfs diff=lfs merge=lfs -text
 *.jsonl.gz filter=lfs diff=lfs merge=lfs -text
 *.parquet filter=lfs diff=lfs merge=lfs -text
+experiments/visual_local/protocol.md -text

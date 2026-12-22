@@ -30,6 +30,8 @@ class SSDEOutput:
     pair_features: torch.Tensor | None = None
     src_attention: torch.Tensor | None = None
     fol_attention: torch.Tensor | None = None
+    pair_scalars: torch.Tensor | None = None
+    local_features: torch.Tensor | None = None
 
 
 @dataclass
@@ -43,6 +45,7 @@ class _GraphInputs:
     text_x: torch.Tensor
     vision_x: torch.Tensor
     visual_mask: torch.Tensor
+    pixel_schema: bool = False
 
 
 class EdgeGatedConv(nn.Module):
@@ -219,15 +222,22 @@ class SSDE(nn.Module):
             text_x=text_x.float(),
             vision_x=vision_x.float(),
             visual_mask=visual_mask.float(),
+            pixel_schema=len(graph) > 9 and bool(graph[9]),
         )
 
     def _fuse_modalities(self, graph: _GraphInputs) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         structural = self.structure_proj(graph.x)
         text = self.text_proj(graph.text_x)
-        vision_input = graph.vision_x if self.use_visual else torch.zeros_like(graph.vision_x)
+        valid = (graph.visual_mask > 0.5).view(-1, 1) & self.use_visual
+        vision_input = torch.where(valid, graph.vision_x, torch.zeros_like(graph.vision_x))
         vision = self.vision_proj(vision_input)
+        if graph.pixel_schema:
+            vision = torch.where(valid, vision, torch.zeros_like(vision))
         type_vec = self.type_embedding(graph.node_type)
-        gates = torch.softmax(self.modality_gate(torch.cat([structural, text, vision, type_vec], dim=-1)), dim=-1)
+        logits = self.modality_gate(torch.cat([structural, text, vision, type_vec], dim=-1))
+        if graph.pixel_schema:
+            logits = torch.cat((logits[:, :2], logits[:, 2:].masked_fill(~valid, -torch.inf)), dim=-1)
+        gates = torch.softmax(logits, dim=-1)
         fused = (
             gates[:, 0:1] * structural
             + gates[:, 1:2] * text
@@ -425,6 +435,7 @@ class SSDE(nn.Module):
             embedding_src=emb_src,
             embedding_fol=emb_fol,
             pair_features=pair_features,
+            pair_scalars=pair_scalars,
             src_attention=src_attention,
             fol_attention=fol_attention,
         )
@@ -448,9 +459,12 @@ class SSDE(nn.Module):
                     "src_time": src_graph.node_time[src_mask].detach().cpu().tolist(),
                     "fol_time": fol_graph.node_time[fol_mask].detach().cpu().tolist(),
                     "score": float(output.score[graph_idx].detach().cpu()),
-                    "pair_features": output.pair_features[graph_idx, -8:].detach().cpu().tolist()
-                    if output.pair_features is not None
-                    else [],
+                    # Keep the historical key for the eight comparison scalars.
+                    # Extensions can append features to the classifier input.
+                    "pair_features": output.pair_scalars[graph_idx].detach().cpu().tolist()
+                    if output.pair_scalars is not None else [],
+                    "local_features": output.local_features[graph_idx].detach().cpu().tolist()
+                    if output.local_features is not None else [],
                 }
             )
         return rows

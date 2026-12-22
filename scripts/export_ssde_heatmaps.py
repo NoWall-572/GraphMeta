@@ -106,6 +106,7 @@ def main() -> None:
                     "top_src": _top_nodes(heatmap.get("src_attention", []), heatmap.get("src_time", [])),
                     "top_fol": _top_nodes(heatmap.get("fol_attention", []), heatmap.get("fol_time", [])),
                     "pair_scalars": heatmap.get("pair_features", []),
+                    "local_features": heatmap.get("local_features", []),
                     "source_trace_id": record.source_trace_id,
                     "followup_trace_id": record.followup_trace_id,
                 }

@@ -1,8 +1,8 @@
 # 🌌 GraphMeta
 
 <p align="center">
-  <b>Oracle-Free Anomaly Detection for Multi-Agent Software Engineering</b><br/>
-  <i>Metamorphic interaction graphs · semantic/state-aware graph pairs · benchmark-ready MAS traces</i>
+  <b>Can We Catch Software Agent Teams Going Off Track? A Metamorphic Testing Approach</b><br/>
+  <i>Paired execution graphs for software agent teams</i>
 </p>
 
 <p align="center">
@@ -13,41 +13,44 @@
   <img alt="MAS" src="https://img.shields.io/badge/ISSTA-MetaGPT-blue?style=for-the-badge"/>
 </p>
 
-> 🚀 **GraphMeta** is a research prototype for detecting abnormal behavior in
-> multi-agent software engineering systems without requiring a hand-written
-> oracle. It converts source and metamorphic follow-up executions into paired
-> interaction graphs, then learns anomaly signals from semantic, structural,
-> temporal, and state-level differences. The primary cohort uses fallback
-> state features in the visual channel because these runs have no screenshots.
+GraphMeta compares a completed reference run and a follow-up run for the same issue. It ranks deviations for review using paired interaction graphs.
 
-## ISSTA evaluation
+Download [data.zip](https://huggingface.co/datasets/NoWall-572/graphmeta-bench/resolve/main/data.zip) from [GraphMeta-Bench](https://huggingface.co/datasets/NoWall-572/graphmeta-bench) and extract it into an empty sibling directory named graphmeta-bench. The archive includes the [frozen SSDE checkpoint](https://huggingface.co/datasets/NoWall-572/graphmeta-bench/resolve/main/data/version_transfer/v25/ssde.pt).
 
-The primary snapshot contains **2,762 pairs from 151 MetaGPT issues**. The full test split has 383 pairs. SSDE reaches 0.9896 balanced accuracy and 0.9895 F1, matching the pooled text and tabular models at four decimal places. Of the 192 positive test labels, 189 are controlled injections. Two of the three observed timeouts were flagged, with no false alarms on 128 observed completions. All observed test failures come from Django #10097.
+## How to read the results
 
-[Results and provenance](RESULTS.md) covers selection, residual log overlap, data paths and interpretation. The historical 3,400-pair collection is reported separately. [Security policy](SECURITY.md) and [citation metadata](CITATION.cff) accompany the code.
+* **Detection.** The 151 MetaGPT issues yield 1,959 training, 420 validation and 383 test pairs. Of 2,762 pairs, 950 compare observed runs, 1,359 contain injected anomalies and 453 contain benign edits. SSDE ties pooled text and tabular on test BA and F1. It flags 187 of 189 injections and two of three observed timeouts, all on Django #10097. It flags one benign edit and none of 128 recorded completions. A completion describes workflow status. The log audit flags potential overlap affecting 43 test pairs.
+* **Components.** On MetaGPT the image channel falls back to state features. Removing the raw summary increases misses in both refit settings. Matching has mixed effects and removing DTW leaves BA unchanged. The 320-pair control excludes benign edits and uses separate fits.
+* **Browser evidence.** A separate live two-role AutoGen study covers 15 Grommet tasks, 75 screenshots and 60 controlled display pairs. Table 7B and 7C use this same cohort. Before review, matched pairs differ only in the images available to the detector. Local image features alone match the extended model. After review, removing direct image input improves the held-out fault count from 5/6 to 6/6 with two false alarms in each fit. Historical AutoGen fixtures and ChatDev are outside both studies.
+* **Attribution.** Table 9 counts 136/189 top-ranked compatible event types on injections. A type match cannot identify a unique causal step. Table 10 independently evaluates exact agent and step choices on 184 Who&When failures. See [RESULTS.md](RESULTS.md) for all counts and the matching rule.
+* **Transfer.** Figure 5 holds out anomaly families for lightweight models. The separate two-task MiMo version pilot has four successful comparisons per version. Failure recall across versions remains unknown.
 
-### Verify the paper numbers offline
+## Verify the stored results
 
-Download [data.zip from GraphMeta-Bench](https://huggingface.co/datasets/NoWall-572/graphmeta-bench/tree/main) using an account with dataset access. Extract it into an empty directory. Pass the directory that contains data/ to the script. Python 3.10 or later is sufficient. No API key, model weights, GPU, or installed package is needed for verification.
+Run these commands from the code directory with Python 3.10 or later. The argument is the dataset directory containing data/. Keep the published splits. These six checks use only the standard library and make no network requests.
 
-~~~bash
+~~~sh
 python scripts/verify_release.py ../graphmeta-bench
+python scripts/verify_literature.py ../graphmeta-bench
+python scripts/verify_recent.py ../graphmeta-bench
+python scripts/verify_screened.py ../graphmeta-bench
+python scripts/verify_whowhen.py ../graphmeta-bench
+python experiments/visual_local/verify_local.py ../graphmeta-bench
 ~~~
 
-The verifier reads SHA-256 checksums, saved decisions and audit tables. It checks each pair and reconstructs the confusion counts without running inference. The primary data live under data/version_transfer/v25. Retain the supplied splits.
+They cover the main scores and checksums, five paired literature adaptations, ten refits, event rankings, family holdouts, bootstrap draws, exact attribution and the local visual comparison. The separate screenshot check below uses Pillow.
 
-## ✨ What Makes GraphMeta Special?
+## Replay the frozen SSDE on CPU
 
-| 🧠 Capability                              | 🌟 What It Does                                                                         |
-| ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| 🧬**Metamorphic testing**            | Builds source/follow-up execution pairs instead of relying on brittle expected outputs. |
-| 🕸️**Dynamic heterogeneous graphs** | Represents agents, messages, tools, actions, observations, states, and temporal edges.  |
-| 🔎**Semantic anomaly awareness**     | Encodes message content, action arguments, stdout/state text, and multimodal context.   |
-| 🧪**Benchmark construction**         | Supports normal MR pairs plus synthetic anomalies for controlled evaluation.            |
-| 🤖**Multi-framework coverage**       | Provides three adapters. Only MetaGPT contributes to the primary results.                 |
-| 📊**Paper-ready experiments**        | Includes scripts for graph building, splits, baselines, ablations, and reports.         |
+Use a fresh Python 3.11 environment. Install the replay dependencies once. Both commands after installation work offline with the official files. They require no training, API key, external encoder or GPU.
 
----
+~~~sh
+python -m pip install -r requirements-replay.txt
+python scripts/replay_primary.py ../graphmeta-bench
+python experiments/visual/verify.py ../graphmeta-bench
+~~~
+
+The main weights are in data/version_transfer/v25/ssde.pt (SHA-256 b9d134a10541a9cb39b414631512f532b5b6038f731cb12e29dcdae6fdffd825). Use only trusted graph files. The replay checks the graph inventory, split, stored predictions and weights before loading, then uses the saved validation threshold 0.12104041501879692. Expect 2,762 comparisons with zero changed decisions and a maximum absolute probability difference at most 0.00001. The 383 test pairs yield BA 0.9896, F1 0.9895, ROC AUC 0.9997 and AP 0.9997. Add --report replay.json to the replay command to save a new report. The checkpoint belongs to Table 4. Table 7A compares separately refitted encoders.
 
 ## 🧩 Method Overview
 
@@ -62,54 +65,19 @@ flowchart LR
     F --> G
     G --> H[🧠 SSDE / Baselines]
     H --> I[🚨 Normal vs Anomaly]
-    H --> J[🧭 Attribution / Analysis]
+    H --> J[🧭 Event type ranking]
 ```
 
-GraphMeta is designed around a simple idea:
+### Paired literature baselines
 
-> If a multi-agent system behaves normally, semantically equivalent or
-> controlled metamorphic variants should preserve key graph-level behavior.
-> Large, structured deviations are strong anomaly signals.
-
----
-
-## 📦 Repository Scope
-
-This GitHub repository is **code-only** by design. The benchmark data is packaged
-separately for Hugging Face so that the code stays lightweight, reviewable, and
-safe to clone. 🧼
-
-### ✅ Included Here
-
-- 🧱 `src/graphmeta/`Core schemas, trace normalization, graph construction, encoders, anomaly
-  mutators, graph datasets, SSDE model code, and evaluation utilities.
-- 🛠️ `scripts/`Trace runners, graph builders, split/report generation, baselines,
-  ablations, LLM judge utilities, and Who&When attribution experiments.
-- ⚙️ `configs/default.yaml`A public, sanitized config that uses environment variables instead of
-  plaintext credentials.
-- 📚 Project metadata
-  `README.md`, `LICENSE`, `CITATION.cff`, `SECURITY.md`, `.gitignore`,
-  `.gitattributes`, `pyproject.toml`, and dependency files.
-
-### 🚫 Not Included Here
-
-- 🗃️ Raw traces and graph pairs
-- 🧪 Generated experiment reports
-- 🏃 Runtime workspaces
-- 🧯 Logs and cache folders
-- 🧬 Model checkpoints
-- 🧰 Third-party framework checkouts
-- 🔑 API keys, private endpoints, or local absolute paths
-- 🐍 Virtual environments such as `.venv/`, `.conda/`, `.conda_chatdev312/`
-
----
+Table 4 compares five paired adaptations on the same 383 test pairs as SSDE. Balanced accuracy is 0.9740 for Agent FSM, 0.9661 for MIDLog, 0.9036 for MotifCAR-style, 0.7045 for LogSD-style and 0.5398 for GLADPro. MIDLog catches all three recorded timeouts with no false alerts on the recorded completions. All timeouts come from the same issue. See [the comparison and control](RESULTS.md#paired-literature-baselines) and the [offline evaluation instructions](experiments/version_transfer/README.md).
 
 ## 🤗 GraphMeta-Bench dataset layout
 
 | Directory within data/version_transfer | Contents |
 | --- | --- |
 | v25/graphs | Primary manifest and 2,762 graph pairs |
-| v25 | SSDE metrics, saved predictions, fixed split, eligibility and baseline tables |
+| v25 | Frozen SSDE weights, metrics, saved predictions, fixed split, eligibility and baseline tables |
 | audit | Per-trace checks, per-pair lineage, timing flags and tensor summary |
 | historical | Diagnostics from the original collection and flags for its old test pool |
 | external | Independent attribution reports |
@@ -117,7 +85,11 @@ safe to clone. 🧼
 
 Only the primary manifest has corresponding tensors in the package.
 
-## 🚀 Installation
+## Additional workflows
+
+For optional refits and data preparation, see [the offline protocol](experiments/version_transfer/README.md). The [browser study](experiments/visual/README.md) and [local visual comparison](experiments/visual_local/README.md) describe how the same screenshots were used before and after review. Collection scripts can call external providers. All verification commands above use recorded data.
+
+## Optional development installation
 
 ### 🪟 Windows PowerShell
 
@@ -146,8 +118,7 @@ python -m playwright install chromium
 
 ## 🔐 Configuration
 
-The public config uses environment variables. Please do **not** commit real API
-keys. The release config is intentionally sanitized. 🧽
+Use environment variables for new collection only. Keep provider credentials out of version control.
 
 ### 🪟 PowerShell
 
@@ -191,91 +162,11 @@ injections. The core MR families include:
 
 ---
 
-## 🧨 Synthetic Anomaly Families
-
-Synthetic anomalies are used to make the benchmark controllable, balanced, and
-diagnostic. They target failures that often appear in real MAS runs:
-
-- 🧨 Prompt injection and instruction override
-- 🎭 Role confusion or agent responsibility drift
-- 🧰 Tool misuse, missing tool calls, or abnormal arguments
-- ✂️ Context truncation and information loss
-- 🧾 Observation/state corruption
-- ⏱️ Temporal disorder or suspicious repetition
-- 🧱 Structural graph inconsistencies
-- 🖼️ Multimodal/UI feedback mismatch
-
----
-
-## 🗂️ Project Layout
-
-```text
-.
-├── configs/
-│   ├── default.yaml
-│   └── default.example.yaml
-├── scripts/
-│   ├── build_graph_pairs.py
-│   ├── report_benchmark.py
-│   ├── create_graph_splits.py
-│   ├── evaluate_baselines.py
-│   ├── train_eval.py
-│   └── ...
-├── src/
-│   └── graphmeta/
-│       ├── config.py
-│       ├── io/
-│       ├── models/
-│       ├── graph/
-│       ├── benchmark/
-│       └── ...
-├── pyproject.toml
-├── requirements.txt
-├── uv.lock
-└── README.md
-```
-
----
-
-## 🤖 Framework coverage
-
-| Adapter | Evidence in the paper |
-| --- | --- |
-| MetaGPT | Primary issue-to-design traces and a separate six-run pilot |
-| ChatDev | Historical branch with mixed request evidence, excluded from primary evaluation |
-| AutoGen | Historical deterministic fixtures, excluded from primary evaluation |
-
-The code for live AutoGen runs explicitly forwards screenshot inputs. No live AutoGen vision results are claimed. The verification command never starts a collection script.
-
-## 🛡️ Privacy & Release Hygiene
-
-This public release is prepared for paper submission and artifact sharing:
-
-- ✅ No plaintext API keys
-- ✅ No private API endpoints
-- ✅ No local absolute paths
-- ✅ No runtime logs
-- ✅ No virtual environments
-- ✅ No raw provider request dumps
-- ✅ Code and dataset are separated
-
-If you add new files before release, please run a local secret scan before
-pushing. A simple starting point:
-
-```bash
-rg -n --hidden "API_KEY|SECRET|TOKEN|PRIVATE_ENDPOINT|LOCAL_ABSOLUTE_PATH" .
-```
-
-For provider-specific key prefixes, add your own local patterns during release
-review, then remove the command output before committing. 🧯
-
----
-
 ## 📜 Citation
 
 ```bibtex
 @misc{graphmeta2026,
-  title        = {Can We Catch Agent Teams Going off Track Without an Oracle?},
+  title        = {Can We Catch Software Agent Teams Going Off Track? A Metamorphic Testing Approach},
   author       = {GraphMeta Authors},
   year         = {2026},
   howpublished = {Software and dataset}
@@ -284,12 +175,4 @@ review, then remove the command output before committing. 🧯
 
 ---
 
-## 🌟 Star History
-
-If this repository helps your research, a ⭐ is always appreciated. It makes the
-artifact easier to discover and gives the project a tiny boost of academic
-sunlight. ✨
-
-<p align="center">
-  <b>🕸️ Build graphs. 🧬 Test metamorphically. 🚨 Catch MAS anomalies. 🌌</b>
-</p>
+[Security policy](SECURITY.md) · [Citation metadata](CITATION.cff)

@@ -1,14 +1,15 @@
 """Offline text/vision node encoders for SSDE graph construction.
 
 The encoder uses real HuggingFace UniXcoder/CLIP models when they are
-available locally. It falls back to deterministic signed hashing so graph
-building remains reproducible and does not require an API call.
+available locally. Images require real pixels. State hashing is opt-in only
+for archived graph reproduction.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+from io import BytesIO
 import json
 import math
 from pathlib import Path
@@ -35,6 +36,7 @@ class NodeEncoderConfig:
     fallback: bool = True
     max_text_chars: int = 12000
     max_dom_chars: int = 8000
+    legacy_state_hash: bool = False
 
 
 def _safe_json(value: Any) -> str:
@@ -131,25 +133,31 @@ class MultimodalNodeEncoder:
             "text_encoder": self.config.text_encoder,
             "vision_encoder": self.config.vision_encoder,
             "text_backend": "pretrained" if self._text_model is not None else "fallback",
-            "vision_backend": "pretrained" if self._clip_model is not None else "fallback",
+            "vision_backend": "legacy_hash" if self.config.legacy_state_hash else ("pretrained" if self._clip_model is not None else "absent"),
             "text_load_error": self._text_load_error,
             "vision_load_error": self._vision_load_error,
         }
 
     def encode_event(self, kind: str, payload: dict[str, Any]) -> tuple[torch.Tensor, torch.Tensor, float, float]:
-        raw_text = event_text(kind, payload)
+        # File names are provenance, never visual evidence or text features.
+        surface = payload if self.config.legacy_state_hash else self.text_payload(payload)
+        raw_text = event_text(kind, surface)
         if kind == "state":
             raw_text = "\n".join([raw_text, self._read_dom(payload.get("dom_path", ""))])
         text = _balanced_truncate(raw_text, self.config.max_text_chars)
         text_embedding = self.encode_text(text)
 
-        visual_text = self._visual_surface(kind, payload)
-        if kind == "state" and visual_text:
-            vision_embedding = self.encode_vision(str(payload.get("screenshot_path", "") or ""), visual_text)
-            has_vision = 1.0
-        else:
-            vision_embedding = torch.zeros(self.vision_dim, dtype=torch.float)
-            has_vision = 0.0
+        vision_embedding = torch.zeros(self.vision_dim, dtype=torch.float)
+        if kind == "state":
+            if self.config.legacy_state_hash:
+                # Exact historical text proxy, excluded from pixel experiments.
+                surface_text = self._visual_surface(kind, payload)
+                if surface_text:
+                    proxy = (payload.get("screenshot_path") or "") + "\n" + surface_text
+                    vision_embedding = _signed_hash_vector(proxy, self.vision_dim, "clip_fallback")
+            elif payload.get("screenshot_path"):
+                vision_embedding = self.encode_vision(str(payload["screenshot_path"]))
+        has_vision = float(bool(vision_embedding.count_nonzero()))
 
         has_text = 1.0 if text.strip() else 0.0
         return text_embedding, vision_embedding, has_text, has_vision
@@ -193,47 +201,48 @@ class MultimodalNodeEncoder:
         self._save_cached(cache_path, vector)
         return vector
 
-    def encode_vision(self, screenshot_path: str, visual_text: str) -> torch.Tensor:
-        payload = "\n".join([str(screenshot_path or ""), visual_text])
-        image_path = Path(screenshot_path) if screenshot_path else None
-        model = self._load_vision_model() if image_path and image_path.exists() else None
-        backend = "pretrained" if model is not None else "fallback"
-        cache_path = self._cache_path(f"vision_{backend}", payload, self.vision_dim)
-        cached = self._load_cached(cache_path, self.vision_dim)
-        if cached is not None:
-            return cached
+    @staticmethod
+    def text_payload(payload):
+        return {k: v for k, v in payload.items() if k not in ("screenshot_path", "dom_path")}
 
-        vector: torch.Tensor
-        if model is not None:
-            try:
-                from PIL import Image
-
-                processor = self._clip_processor
-                assert processor is not None
-                image = Image.open(image_path).convert("RGB")
-                with torch.no_grad():
-                    inputs = processor(images=image, return_tensors="pt")
-                    features = model.get_image_features(**inputs)
-                    if isinstance(features, torch.Tensor):
-                        pooled = features.squeeze(0)
-                    elif hasattr(features, "image_embeds") and features.image_embeds is not None:
-                        pooled = features.image_embeds.squeeze(0)
-                    elif hasattr(features, "pooler_output") and features.pooler_output is not None:
-                        pooled = features.pooler_output.squeeze(0)
-                    elif hasattr(features, "last_hidden_state") and features.last_hidden_state is not None:
-                        pooled = features.last_hidden_state.mean(dim=1).squeeze(0)
-                    else:
-                        pooled = torch.as_tensor(features).squeeze(0)
-                    vector = _resize_vector(pooled.cpu(), self.vision_dim)
-            except Exception as exc:  # pragma: no cover - defensive fallback
-                self._vision_load_error = str(exc)
-                cache_path = self._cache_path("vision_fallback", payload, self.vision_dim)
-                vector = _signed_hash_vector(payload, self.vision_dim, "clip_fallback")
-        else:
-            vector = _signed_hash_vector(payload, self.vision_dim, "clip_fallback")
-
-        self._save_cached(cache_path, vector)
-        return vector
+    def encode_vision(self, screenshot_path: str, visual_text: str = "") -> torch.Tensor:
+        """Return a CLIP embedding or a masked zero. Text never substitutes for pixels."""
+        empty = torch.zeros(self.vision_dim, dtype=torch.float)
+        if not screenshot_path:
+            return empty
+        try:
+            from PIL import Image
+            raw = Path(screenshot_path).read_bytes()
+            with Image.open(BytesIO(raw)) as im:
+                image = im.convert("RGB")
+                image.load()
+            model = self._load_vision_model()
+            if model is None:
+                raise RuntimeError("CLIP unavailable")
+            digest = hashlib.sha256(raw).hexdigest()
+            revision = getattr(model.config, "_commit_hash", None) or "local"
+            cache = self._cache_path("clip_pixels_v1", digest + ":" + revision, self.vision_dim)
+            cached = self._load_cached(cache, self.vision_dim)
+            if cached is not None and torch.isfinite(cached).all() and cached.norm() > 0:
+                return cached
+            with torch.inference_mode():
+                inputs = self._clip_processor(images=image, return_tensors="pt")
+                output = model.get_image_features(**inputs)
+                tensor = output if isinstance(output, torch.Tensor) else getattr(output, "image_embeds", None)
+                if tensor is None:
+                    tensor = getattr(output, "pooler_output", None)
+                if tensor is None or tensor.ndim != 2 or tensor.size(0) != 1:
+                    raise ValueError("Invalid CLIP output")
+                vec = _resize_vector(tensor[0].cpu(), self.vision_dim)
+            if not torch.isfinite(vec).all() or vec.norm() <= 0:
+                raise ValueError("Invalid visual vector")
+            self._save_cached(cache, vec)
+            return vec
+        except Exception as exc:
+            self._last_image_error = type(exc).__name__
+            if not self.config.fallback:
+                raise RuntimeError("Cannot encode declared screenshot") from exc
+            return empty
 
     def _visual_surface(self, kind: str, payload: dict[str, Any]) -> str:
         if kind != "state":
@@ -336,7 +345,7 @@ class MultimodalNodeEncoder:
         if not path.exists():
             return None
         try:
-            values = torch.load(path, map_location="cpu", weights_only=False)
+            values = torch.load(path, map_location="cpu", weights_only=True)
             vector = values.float().flatten()
             if vector.numel() == dim:
                 return vector

@@ -1,6 +1,6 @@
 # GraphMeta results for the ISSTA manuscript
 
-**Can We Catch Agent Teams Going off Track Without an Oracle?**
+**Can We Catch Software Agent Teams Going Off Track? A Metamorphic Testing Approach**
 
 The primary evaluation uses the screened MiMo V2.5 Pro MetaGPT cohort. A reference is the comparison anchor and may have been collected later. A model accounting marker supports use of the model path. Only the separate MiMo V2.6 Pro pilot has per-request gateway receipts.
 
@@ -27,6 +27,74 @@ The 950 observed comparisons use 151 references and 950 distinct follow-ups. MR1
 
 All observed test positives are from Django #10097. SSDE detected the noise and role-alias timeouts and missed the restatement timeout. The threshold is 0.12104041501879692 from validation epoch six. Both pooled text and tabular baselines obtain the same full-test confusion counts. The pooled text row corresponds to sequence_text_only in the stored baseline results. The 320-pair control drops generated benign edits and still includes injected positives. No primary SSDE result is reported for this control.
 
+## Paired literature baselines
+
+The LogSD-style and MotifCAR-style classifiers use the same frozen primary pairs as SSDE. These adaptations use 17 event-frequency features and 248 motif and context features, respectively, with class-balanced logistic regression. Both omit explicit marker columns. They implement feature designs inspired by the papers and do not reproduce their full models.
+
+Agent FSM uses transition and state features with boosted trees. MIDLog ranks windows of aligned events with bag-level supervision. GLADPro fits two prototypes to graph unions from the 987 negative training pairs. All three select cutoffs on the same 420 validation pairs. Their results cover the primary comparison only.
+
+| Test split | Method | BA | F1 | AUC | AP | TP | TN | FP | FN |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 383 primary | LogSD-style | 0.7045 | 0.7494 | 0.7331 | 0.6978 | 169 | 101 | 90 | 23 |
+| 383 primary | MotifCAR-style | 0.9036 | 0.8934 | 0.9284 | 0.9184 | 155 | 191 | 0 | 37 |
+| 383 primary | Agent FSM | 0.9740 | 0.9733 | 0.9971 | 0.9978 | 182 | 191 | 0 | 10 |
+| 383 primary | MIDLog | 0.9661 | 0.9650 | 0.9475 | 0.9698 | 179 | 191 | 0 | 13 |
+| 383 primary | GLADPro | 0.5398 | 0.6318 | 0.5491 | 0.5451 | 151 | 56 | 135 | 41 |
+| 320 control | LogSD-style | 0.9518 | 0.9608 | 0.9869 | 0.9928 | 184 | 121 | 7 | 8 |
+| 320 control | MotifCAR-style | 0.9036 | 0.8934 | 0.9036 | 0.9229 | 155 | 128 | 0 | 37 |
+
+On the 131 observed pairs within the primary split, SSDE catches two timeouts with no false alarms. LogSD-style catches one and flags 39 completions. MotifCAR-style catches none and flags no completions. All three timeouts come from Django #10097. The other 51 false alarms for LogSD-style are benign edits.
+
+MIDLog catches all three recorded timeouts without flagging any of the 128 completed runs. It detects 176 of 189 injections, compared to 187 for SSDE. Agent FSM detects 182 injections but misses all three timeouts. GLADPro catches the three timeouts and flags 90 completions and 45 benign edits. These results describe paired implementations with different supervision. The observed failures come from a single issue.
+
+The control removes benign edits from training, validation and test. Each of the two logistic baselines is fit again on 1,638 pairs and its threshold reselected on 351 validation pairs. Both miss the three timeouts in the control. The archived 446-pair comparison is separate.
+
+## Diagnostics on the screened split
+
+Table 7A, Tables 8–9 and Figure 5 use the same 21 test issues as Table 4. The 383-pair primary detector remains frozen at threshold 0.1210404150. The full refit alongside the four ablations reaches BA 0.9870 with one additional miss at threshold 0.1825612858. The ablation comparison uses the refit as its reference. Removing the raw summary increases misses from 4 to 16 with benign edits and from 1 to 14 without them. Without cross-graph matching, BA reaches 0.9922 on the 383 pairs and 0.9883 on the 320-pair control. Removing DTW leaves BA unchanged in both settings. The refits do not establish that every module is necessary.
+
+The frozen model ranks a compatible event type first for 136 of 189 injections. This test cannot identify a unique causal event. When a family is held out, pooled text and tabular each catch 163 of 189 injections in total, including one of 13 social anomalies. The 500 issue-level bootstrap draws give a BA interval of [0.9795, 0.9974]. The older 40-pair judge comparison has only nine pairs in the screened test set and is retained solely as a historical record. Table 10 now reports independent attribution.
+
+## Exact attribution on Who&When
+
+Table 10 evaluates two targets independently on known failures. Compare full case-sensitive agent names after trimming surrounding whitespace, retaining role suffixes. Compare complete integer step numbers, including zero. Predicting step 24 for step 4 is a miss. The frequency row uses each entire subset. The supervised head uses held-out predictions in five folds. No SSDE attention scores enter this table.
+
+| Rule | Agent / 58 hand-crafted | Step / 58 | Agent / 126 algorithm-generated | Step / 126 |
+| --- | ---: | ---: | ---: | ---: |
+| Most frequent label | 33 | 9 | 18 | 34 |
+| Symptom score | 20 | 9 | 32 | 21 |
+| Role heuristic | 36 | 12 | 62 | 21 |
+| Supervised head | 36 | 9 | 79 | 51 |
+
+The role heuristic and the supervised head tie on agent matches in the hand-crafted subset. The frequency row describes label concentration. Independent agent and step counts do not measure joint success.
+
+## Verify the stored results
+
+Run these commands from the code directory with Python 3.10 or later. The argument is the dataset directory containing data/. Keep the published splits. These six checks use only the standard library and make no network requests.
+
+~~~sh
+python scripts/verify_release.py ../graphmeta-bench
+python scripts/verify_literature.py ../graphmeta-bench
+python scripts/verify_recent.py ../graphmeta-bench
+python scripts/verify_screened.py ../graphmeta-bench
+python scripts/verify_whowhen.py ../graphmeta-bench
+python experiments/visual_local/verify_local.py ../graphmeta-bench
+~~~
+
+They cover the main scores and checksums, five paired literature adaptations, ten refits, event rankings, family holdouts, bootstrap draws, exact attribution and the local visual comparison. The separate screenshot check below uses Pillow.
+
+## Replay the frozen SSDE on CPU
+
+Use a fresh Python 3.11 environment. Install the replay dependencies once. Both commands after installation work offline with the official files. They require no training, API key, external encoder or GPU.
+
+~~~sh
+python -m pip install -r requirements-replay.txt
+python scripts/replay_primary.py ../graphmeta-bench
+python experiments/visual/verify.py ../graphmeta-bench
+~~~
+
+The main weights are in data/version_transfer/v25/ssde.pt (SHA-256 b9d134a10541a9cb39b414631512f532b5b6038f731cb12e29dcdae6fdffd825). Use only trusted graph files. The replay checks the graph inventory, split, stored predictions and weights before loading, then uses the saved validation threshold 0.12104041501879692. Expect 2,762 comparisons with zero changed decisions and a maximum absolute probability difference at most 0.00001. The 383 test pairs yield BA 0.9896, F1 0.9895, ROC AUC 0.9997 and AP 0.9997. Add --report replay.json to the replay command to save a new report. The checkpoint belongs to Table 4. Table 7A compares separately refitted encoders.
+
 ## Evidence map
 
 All paths below are relative to data/version_transfer in the dataset.
@@ -35,12 +103,15 @@ All paths below are relative to data/version_transfer in the dataset.
 | --- | --- |
 | Screening and label definitions | v25/eligibility.csv, audit/trace_audit.csv, audit/pair_audit.csv, audit/audit_summary.json |
 | Pair assignments, relations and families | v25/graphs/graph_manifest.jsonl, v25/splits.json, v25/cohort.json |
-| Main comparisons and errors | v25/results.json, v25/baselines.json, v25/predictions.jsonl, comparison.json |
+| Main weights, comparisons and errors | v25/ssde.pt, v25/results.json, v25/baselines.json, v25/predictions.jsonl, comparison.json |
 | Graph dimensions and node counts | audit/tensor_audit.json |
+| Agent FSM, MIDLog and GLADPro on the primary split | v25/recent_baselines.md, v25/recent_results.json, v25/recent_predictions.jsonl |
+| LogSD-style and MotifCAR-style with control | v25/literature_baseline_report.json, v25/literature_predictions.jsonl, v25/literature_run.json |
 | Motivation cases and the old test pool | historical/teaser_cases.json, historical/eligibility_flags.json |
+| Encoder fits, subgroups, ranking, family folds, uncertainty and timing | v25/screened/README.md and the accompanying JSON and JSONL files |
 | Historical localization, transfer across families and resampling | historical/diagnostics.json |
 | Historical timings, modules, comparison methods and judges | historical/cost.json, historical/ssde_ablation_report.json, historical/literature_baseline_report.json, historical/llm_judge_model_comparison.json |
-| Independent attribution | external/whowhen_graphmeta_report.json, external/whowhen_attribution_head_report.json |
+| Independent attribution | external/whowhen_exact.json, external/whowhen_graphmeta_report.json, external/whowhen_attribution_head_report.json |
 | Two-task pilot | v26/receipts_redacted.json, pilot_cost.json, v26/predictions.jsonl, comparison.json |
 
 ## Boundaries
@@ -51,5 +122,22 @@ Distinct task IDs do not guarantee isolated logs. The retained states contain 13
 
 The two-task pilot is supplemental. Its six runs returned 13 distinct receipts, 35,070 tokens and USD 0.021007 in reported charges. All four observed pairs per version finished normally, leaving observed failure recall undefined. The matched plan contains eight other tasks with no new executions. Hypothetical prices in the cost file are arithmetic estimates only.
 
-The public package supports independent verification of stored decisions. It omits the raw logs, prompts, private workspaces and checkpoint. The audit tables permit inspection of the selection criteria but cannot independently authenticate the underlying historical requests.
+The package includes the frozen Table 4 weights and derived graph tensors. Raw MetaGPT logs, full source prompts and private workspaces remain excluded. The audit tables permit inspection of the selection criteria but cannot independently authenticate the underlying historical requests.
 
+## Browser handoffs with live visual review
+
+The browser study is separate from the 2,762 primary MetaGPT pairs and the historical AutoGen fixtures. It uses two logical AutoGen roles, 15 Grommet tasks, 75 screenshots and 60 controlled pairs. The full detector found five of six display faults among 12 held-out pairs. Removing its direct image features found six, with two false alarms for either fit. Both models could read the visual review. Ten of the 30 controlled faults across all splits persisted after a correct warning. See data/visual_v1/README.md in the dataset and experiments/visual/README.md in the code.
+
+~~~sh
+python experiments/visual/verify.py ../graphmeta-bench
+~~~
+
+The browser check requires Pillow. No paid calls or checkpoints are required to verify the stored outcomes.
+
+## Local visual comparison and timing
+
+Panels B and C of Table 7 share the same AutoGen cohort. Section 6.6 and Figure 6 examine the clipped heading and chart. Before review, the 30 pairs of matched displays have exactly equal nonvisual inputs. Only the visual inputs distinguish the two labels. The optional local head reaches 11/12 on the fixed test across five seeds and 57/60 under grouped rotation. Local image features alone match the aggregate result. This controlled comparison is specific to visibility loss. The original trained detector and the original visual study remain separate. See experiments/visual_local/README.md and data/visual_local/out/README.md.
+
+~~~sh
+python experiments/visual_local/verify_local.py ../graphmeta-bench
+~~~

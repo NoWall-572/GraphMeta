@@ -11,6 +11,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
 
+if __package__:
+    from .whowhen_metrics import agent_match, step_match
+else:
+    from whowhen_metrics import agent_match, step_match
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
@@ -229,12 +234,6 @@ def _gold(record: Dict[str, Any]) -> Tuple[str, str]:
     return agent, step
 
 
-def _official_match(gold: str, pred: str) -> bool:
-    if not gold or not pred:
-        return False
-    return str(gold).strip().lower() in str(pred).strip().lower()
-
-
 def _evaluate(records: List[Tuple[Path, Dict[str, Any]]], method: str) -> Dict[str, Any]:
     predictions = []
     agent_correct = 0
@@ -245,9 +244,9 @@ def _evaluate(records: List[Tuple[Path, Dict[str, Any]]], method: str) -> Dict[s
         pred_agent, pred_step, meta = _predict(record, method)
         if not gold_agent or not gold_step:
             skipped += 1
-        if _official_match(gold_agent, pred_agent):
+        if agent_match(gold_agent, pred_agent):
             agent_correct += 1
-        if _official_match(gold_step, pred_step):
+        if step_match(gold_step, pred_step):
             step_correct += 1
         predictions.append(
             {
@@ -364,6 +363,7 @@ def main() -> None:
                 f"Step Accuracy={result['step_accuracy']:.4f}, total={result['total']}"
             )
 
+    report["matching"] = "exact-v1"
     output_json = Path(args.output_json)
     output_json.parent.mkdir(parents=True, exist_ok=True)
     output_json.write_text(json.dumps(report, ensure_ascii=True, indent=2), encoding="utf-8")

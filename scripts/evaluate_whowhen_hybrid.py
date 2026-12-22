@@ -1,4 +1,4 @@
-"""Combine the strongest Who&When attribution predictors by dataset split."""
+"""Score a fixed combination of Who&When predictors by subset."""
 
 from __future__ import annotations
 
@@ -8,6 +8,11 @@ import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
+
+if __package__:
+    from .whowhen_metrics import agent_match, step_match
+else:
+    from whowhen_metrics import agent_match, step_match
 
 
 GOLD_AGENT_KEYS = ["mistake_agent", "failed_agent", "failure_agent", "agent"]
@@ -43,7 +48,7 @@ def _parse_prediction_log(path: Path) -> Dict[str, Dict[str, str]]:
         file_match = re.match(r"Prediction for (.+):", line)
         if file_match:
             current_file = file_match.group(1).strip()
-            predictions[current_file] = {"agent": "Unknown", "step": "0"}
+            predictions[current_file] = {"agent": "", "step": ""}
             continue
         if not current_file:
             continue
@@ -55,16 +60,6 @@ def _parse_prediction_log(path: Path) -> Dict[str, Dict[str, str]]:
         if step_match:
             predictions[current_file]["step"] = step_match.group(1).strip()
     return predictions
-
-
-def _official_agent_match(gold: str, pred: str) -> bool:
-    match = re.search(r"([\w_]+)", str(pred), re.IGNORECASE)
-    official_pred = match.group(1) if match else str(pred)
-    return bool(gold and official_pred and str(gold).strip().lower() in official_pred.strip().lower())
-
-
-def _official_step_match(gold: str, pred: str) -> bool:
-    return bool(gold and str(gold).strip() in str(pred).strip())
 
 
 def _majority(gold: Dict[str, Dict[str, str]], field: str) -> Dict[str, Any]:
@@ -80,9 +75,9 @@ def _evaluate_dataset(gold: Dict[str, Dict[str, str]], predictions: Dict[str, Di
     agent_correct = 0
     step_correct = 0
     for filename, actual in gold.items():
-        prediction = predictions.get(filename, {"agent": "Unknown", "step": "0"})
-        is_agent_correct = _official_agent_match(actual["agent"], prediction["agent"])
-        is_step_correct = _official_step_match(actual["step"], prediction["step"])
+        prediction = predictions.get(filename, {"agent": "", "step": ""})
+        is_agent_correct = agent_match(actual["agent"], prediction["agent"])
+        is_step_correct = step_match(actual["step"], prediction["step"])
         agent_correct += int(is_agent_correct)
         step_correct += int(is_step_correct)
         rows.append(
@@ -135,6 +130,7 @@ def _write_markdown(report: Dict[str, Any], output_path: Path) -> None:
             f"{result['total']} |"
         )
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    lines.insert(1, "\nExact agent identifiers and numeric step indices (exact-v1).")
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -166,6 +162,7 @@ def main() -> None:
             f"Step Accuracy={result['step_accuracy']:.4f}, total={result['total']}"
         )
 
+    report["matching"] = "exact-v1"
     output_json = Path(args.output_json)
     output_json.parent.mkdir(parents=True, exist_ok=True)
     output_json.write_text(json.dumps(report, ensure_ascii=True, indent=2), encoding="utf-8")

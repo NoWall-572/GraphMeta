@@ -12,6 +12,9 @@ from collections import Counter
 from pathlib import Path
 
 
+CHECKPOINT = 'b9d134a10541a9cb39b414631512f532b5b6038f731cb12e29dcdae6fdffd825'
+
+
 def check(ok, why):
     if not ok:
         raise ValueError(why)
@@ -46,6 +49,7 @@ def main(root):
         entries[rel] = digest
     check(set(entries) == {p.relative_to(base).as_posix() for p in base.rglob("*")
                            if p.is_file() and p != checks}, "Missing or unlisted files")
+    check(entries.get("v25/ssde.pt") == CHECKPOINT, "Missing or changed primary SSDE checkpoint")
     v = base / "v25"
     manifest = lines(v / "graphs/graph_manifest.jsonl")
     saved = lines(v / "predictions.jsonl")

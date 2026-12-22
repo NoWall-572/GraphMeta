@@ -126,7 +126,13 @@ def _batch_tuple(batch: Batch, *, feature_mask: str = "none") -> Tuple[torch.Ten
     text_x = getattr(batch, "text_x", None)
     vision_x = getattr(batch, "vision_x", None)
     visual_mask = getattr(batch, "visual_mask", None)
-    return (x, edge_index, graph_batch, edge_attr, node_type, node_time, text_x, vision_x, visual_mask)
+    packed = (x, edge_index, graph_batch, edge_attr, node_type, node_time, text_x, vision_x, visual_mask)
+    flags = getattr(batch, "pixel_schema", None)
+    if flags is not None and flags.any():
+        if not flags.all():
+            raise ValueError("Mixed pixel and legacy schemas")
+        return packed + (True,)
+    return packed
 
 
 def _compute_loss(score: torch.Tensor, label: torch.Tensor, loss_name: str) -> torch.Tensor:

@@ -143,7 +143,7 @@ def augment(reference):
 def build(groups,split,dest,model):
     graphroot=dest/'graphs'
     graphroot.mkdir(parents=True,exist_ok=True)
-    enc=MultimodalNodeEncoder(NodeEncoderConfig(mode='auto',local_files_only=True,fallback=False))
+    enc=MultimodalNodeEncoder(NodeEncoderConfig(mode='auto',local_files_only=True,fallback=False,legacy_state_hash=True))
     if enc._load_text_model() is None: raise RuntimeError(enc.status)
     index=[]
     for i,(task,conditions) in enumerate(sorted(groups.items())):
