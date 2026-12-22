@@ -268,7 +268,9 @@ class SSDE(nn.Module):
                 pooled.append(x.new_zeros((x.shape[1] * 3,)))
                 continue
             graph_x = x[mask]
-            pooled.append(torch.cat([graph_x.mean(dim=0), graph_x.std(dim=0), graph_x.max(dim=0).values], dim=0))
+            # A singleton has zero within-graph spread. Keep the trained sample SD for every larger graph.
+            spread = graph_x.std(dim=0) if graph_x.shape[0] > 1 else torch.zeros_like(graph_x[0])
+            pooled.append(torch.cat([graph_x.mean(dim=0), spread, graph_x.max(dim=0).values], dim=0))
         return torch.stack(pooled, dim=0)
 
     def _cross_match(
